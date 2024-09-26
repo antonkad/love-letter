@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/select';
 
 import { getSocket } from '@/lib/socket';
-import { Card, CardLabel } from '@/models/Card';
+import { Card, CardLabel, guardGuessList } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
 import { useEffect, useState } from 'react';
@@ -25,6 +25,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	const [actionPlay, setActionPlay] = useState<{
 		card: Card;
 		targetPlayer: boolean;
+		targetedPlayer?: Player;
+		guardGuess?: CardLabel;
 	}>();
 	const [error, setError] = useState<string | undefined>();
 
@@ -94,6 +96,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		const index = players.findIndex((p) => p.id === playerTurnId);
 		const nextPlayer = players[(index + 1) % players.length];
 		setPlayerTurnId(nextPlayer.id);
+		setActionPlay(undefined);
 	};
 
 	const isGameFinished = () => {
@@ -131,15 +134,36 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		}
 	};
 
-	const playCard = (targetedPlayerId: string) => {
+	const changeTargetPlayerValue = (targetPlayerId: string) => {
+		const action = { ...actionPlay };
+		action.targetedPlayer = getPlayer(targetPlayerId);
+		setActionPlay(action as any);
+	};
+
+	const changeGuessGuardValue = (value: CardLabel) => {
+		const action = { ...actionPlay };
+		action.guardGuess = value;
+		setActionPlay(action as any);
+	};
+	const playCard = () => {
 		socket.emit('playCardWithAttack', {
 			card: actionPlay?.card,
-			targetedPlayer: getPlayer(targetedPlayerId),
+			targetedPlayer: actionPlay?.targetedPlayer,
 			playerId: playerTurnId,
-			roomId: (room as Room).roomId
+			roomId: (room as Room).roomId,
+			guardGuess: actionPlay?.guardGuess
 		});
 	};
 
+	const cantValidateAction = () => {
+		if (
+			(actionPlay?.card.label === CardLabel.GARDE && !actionPlay.guardGuess) ||
+			(actionPlay?.targetPlayer && !actionPlay.targetedPlayer)
+		) {
+			return true;
+		}
+		return false;
+	};
 	const getPlayersWhoCanBeTargeted = () => {
 		//If the card to play is not prince, we can target all players except the current player
 		if (actionPlay?.card.label !== CardLabel.PRINCE) {
@@ -187,26 +211,47 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 								<Button onClick={() => pickCard()}>Piocher</Button>
 							) : (
 								<>
-									{actionPlay?.targetPlayer ? (
+									{actionPlay ? (
 										<>
-											<p>Jouer {actionPlay?.card.label} sur : </p>
-											<Select onValueChange={playCard}>
-												<SelectTrigger className="w-[180px]">
-													<SelectValue placeholder="Choisir un joueur" />
-												</SelectTrigger>
-												<SelectContent>
-													{getPlayersWhoCanBeTargeted().map((player) => (
-														<SelectItem
-															key={player.id}
-															value={player.id}
-															disabled={player.isProtected}
-															// onChange={() => playCard(actionPlay.card, player)}
-														>
-															{player.name}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
+											{actionPlay.targetPlayer && (
+												<>
+													<p>Jouer {actionPlay?.card.label} sur : </p>
+													<Select onValueChange={changeTargetPlayerValue}>
+														<SelectTrigger className="w-[180px]">
+															<SelectValue placeholder="Choisir un joueur" />
+														</SelectTrigger>
+														<SelectContent>
+															{getPlayersWhoCanBeTargeted().map((player) => (
+																<SelectItem
+																	key={player.id}
+																	value={player.id}
+																	disabled={player.isProtected}
+																>
+																	{player.name}
+																</SelectItem>
+															))}
+														</SelectContent>
+													</Select>
+												</>
+											)}
+
+											{actionPlay.card.label === CardLabel.GARDE && (
+												<Select onValueChange={changeGuessGuardValue}>
+													<SelectTrigger className="w-[180px]">
+														<SelectValue placeholder="Choisir un rôle" />
+													</SelectTrigger>
+													<SelectContent>
+														{guardGuessList.map((card) => (
+															<SelectItem key={card.value} value={card.label}>
+																{card.label}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+											)}
+											<Button disabled={cantValidateAction()} onClick={() => playCard()}>
+												Valider
+											</Button>
 										</>
 									) : (
 										<>

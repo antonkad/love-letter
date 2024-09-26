@@ -149,7 +149,13 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 			socket.on(
 				'playCardWithAttack',
-				(data: { card: Card; targetedPlayer: Player; playerId: string; roomId: string }) => {
+				(data: {
+					card: Card;
+					targetedPlayer: Player;
+					playerId: string;
+					roomId: string;
+					guardAttack?: CardLabel;
+				}) => {
 					const session = sessions.find((s) => s.roomId === data.roomId);
 					//TODO: gérer le cas ou il ne reste que deux joueurs et le deuxieme est sous servant et je dois passer mon tour
 					if (session) {
@@ -175,6 +181,10 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						switch (data.card.label) {
 							case CardLabel.GARDE:
+								if (data.targetedPlayer.cards[0].label === data.guardAttack) {
+									data.targetedPlayer.isDead = true;
+									session.playedCards.push(player.cards[0]);
+								}
 								break;
 							// case CardLabel.PRETRE:
 							//TODO: implement

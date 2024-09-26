@@ -10,12 +10,10 @@ import {
 	DialogTrigger
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { getSocket } from '@/lib/socket';
 import { Room } from '@/models/Room';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
-let socket: Socket;
-
 const CreateOrJoinRoom = () => {
 	const userName = useRef<HTMLInputElement>(null);
 	const userNameJoining = useRef<HTMLInputElement>(null);
@@ -24,11 +22,9 @@ const CreateOrJoinRoom = () => {
 	const [rooms, setRooms] = useState<Room[]>([]);
 	const router = useRouter();
 
+	const socket = getSocket();
+
 	useEffect(() => {
-		// Initialisation de Socket.IO côté client
-		socket = io({
-			path: '/api/socket'
-		});
 		socket.on('roomUpdated', (rooms: Room[]) => {
 			console.log('romm updated', rooms);
 			setRooms(rooms);
@@ -48,8 +44,12 @@ const CreateOrJoinRoom = () => {
 
 	const joinRoom = (roomId: string) => {
 		if (!userNameJoining?.current?.value) return;
-		socket.emit('joinRoom', roomId);
+		socket.emit('joinRoom', roomId, userNameJoining?.current?.value);
 		router.push(`/waiting/${roomId}`);
+	};
+
+	const cantJoin = (room: Room) => {
+		return room.players.length === 6 || room.gameStarted;
 	};
 
 	return (
@@ -63,7 +63,7 @@ const CreateOrJoinRoom = () => {
 					<Input ref={roomName} placeholder="Nom de la session" required />
 				</CardContent>
 				<CardFooter>
-					<Button className="w-full" onClick={() => createRoom()}>
+					<Button type="submit" className="w-full" onClick={() => createRoom()}>
 						Créer une partie
 					</Button>
 				</CardFooter>
@@ -89,7 +89,7 @@ const CreateOrJoinRoom = () => {
 
 									<Dialog>
 										<DialogTrigger asChild>
-											<Button>Rejoindre</Button>
+											<Button disabled={cantJoin(room)}>Rejoindre</Button>
 										</DialogTrigger>
 										<DialogContent className="sm:max-w-[425px]">
 											<DialogHeader>
@@ -99,7 +99,9 @@ const CreateOrJoinRoom = () => {
 												<Input ref={userNameJoining} required />
 											</div>
 											<DialogFooter>
-												<Button onClick={() => joinRoom(room.roomId)}>Rejoindre</Button>
+												<Button type="submit" onClick={() => joinRoom(room.roomId)}>
+													Rejoindre
+												</Button>
 											</DialogFooter>
 										</DialogContent>
 									</Dialog>

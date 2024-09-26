@@ -58,7 +58,7 @@ const CreateOrJoinRoom = () => {
 				<CardHeader>
 					<CardTitle>Nouveau jeu</CardTitle>
 				</CardHeader>
-				<CardContent className="grid gap-4">
+				<CardContent className="flex flex-col gap-4">
 					<Input ref={userName} placeholder="Nom du joueur" required />
 					<Input ref={roomName} placeholder="Nom de la session" required />
 				</CardContent>
@@ -69,11 +69,11 @@ const CreateOrJoinRoom = () => {
 				</CardFooter>
 			</Card>
 			<p>ou</p>
-			<Card className={'h-[250px] w-[380px] overflow-y-hidden'}>
+			<Card className={'w-[380px]'}>
 				<CardHeader>
 					<CardTitle>Rejoindre un jeu</CardTitle>
 				</CardHeader>
-				<CardContent className="h-full overflow-y-auto">
+				<CardContent className="h-[180px] overflow-y-auto pb-6">
 					{rooms.length === 0 ? (
 						<p className="font-light text-slate-500">Aucune salle disponible</p>
 					) : (

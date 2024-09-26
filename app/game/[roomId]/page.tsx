@@ -201,8 +201,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					{playerTurnId && <p>C'est au tour de {getPlayer(playerTurnId)?.name}</p>}
 					<p>Deck :</p> {deck.length} cartes
 					<p>Carte jouées :</p>
-					{playedCard.map((card) => (
-						<div key={card.value}>{card.label}</div>
+					{playedCard.map((card, i) => (
+						<div key={`${card.value}-${i}`}>{card.label}</div>
 					))}
 					{/* Current user's turn */}
 					{socket.id === playerTurnId && (
@@ -255,8 +255,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 										</>
 									) : (
 										<>
-											{getPlayer(playerTurnId as string)?.cards.map((card) => (
-												<div key={card.value}>
+											{getPlayer(playerTurnId as string)?.cards.map((card, i) => (
+												<div key={`${card.value}-${i}`}>
 													<Button
 														disabled={isCardNotPlayable(card)}
 														onClick={() => chooseCardToPlay(card)}

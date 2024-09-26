@@ -160,7 +160,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					//TODO: gérer le cas ou il ne reste que deux joueurs et le deuxieme est sous servant et je dois passer mon tour
 					if (session) {
 						const player = session.players.find((p) => p.id === data.playerId);
-						if (!player) return;
+						const targetedPlayer = session.players.find((p) => p.id === data.targetedPlayer.id);
+						if (!player || !targetedPlayer) return;
 
 						// Retirer la carte jouée de la main du joueur
 						if (player.cards[0].value === player.cards[1].value) {
@@ -181,8 +182,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						switch (data.card.label) {
 							case CardLabel.GARDE:
-								if (data.targetedPlayer.cards[0].label === data.guardAttack) {
-									data.targetedPlayer.isDead = true;
+								if (targetedPlayer.cards[0].label === data.guardAttack) {
+									targetedPlayer.isDead = true;
 									session.playedCards.push(player.cards[0]);
 								}
 								break;
@@ -190,30 +191,30 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 							//TODO: implement
 							// 	break;
 							case CardLabel.BARON:
-								if (data.targetedPlayer.cards[0].value > player.cards[0].value) {
+								if (targetedPlayer.cards[0].value > player.cards[0].value) {
 									player.isDead = true;
 									session.playedCards.push(player.cards[0]);
-								} else if (data.targetedPlayer.cards[0].value < player.cards[0].value) {
-									data.targetedPlayer.isDead = true;
-									session.playedCards.push(data.targetedPlayer.cards[0]);
+								} else if (targetedPlayer.cards[0].value < player.cards[0].value) {
+									targetedPlayer.isDead = true;
+									session.playedCards.push(targetedPlayer.cards[0]);
 								}
 								break;
 							case CardLabel.PRINCE:
-								if (data.targetedPlayer.id === data.playerId) {
+								if (targetedPlayer.id === data.playerId) {
 									// Je me défausse moi même
 									session.playedCards.push(player.cards[0]);
 									player.cards =
 										session.deck.length > 0
 											? [session.deck.shift() as Card]
 											: [session.mysteryCard as Card];
-								} else if (data.targetedPlayer.cards[0].label === CardLabel.PRINCESSE) {
+								} else if (targetedPlayer.cards[0].label === CardLabel.PRINCESSE) {
 									// Je fais défausser un joueur qui a la princesse
-									data.targetedPlayer.isDead = true;
-									session.playedCards.push(data.targetedPlayer.cards[0]);
+									targetedPlayer.isDead = true;
+									session.playedCards.push(targetedPlayer.cards[0]);
 								} else {
 									// Je fais défausser un joueur
-									session.playedCards.push(data.targetedPlayer.cards[0]);
-									data.targetedPlayer.cards =
+									session.playedCards.push(targetedPlayer.cards[0]);
+									targetedPlayer.cards =
 										session.deck.length > 0
 											? [session.deck.shift() as Card]
 											: [session.mysteryCard as Card];
@@ -221,16 +222,15 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 								break;
 							case CardLabel.ROI:
 								const temp = [...player.cards];
-								player.cards = data.targetedPlayer.cards;
-								data.targetedPlayer.cards = temp;
-
+								player.cards = [...targetedPlayer.cards];
+								targetedPlayer.cards = temp;
 								break;
 							default:
 								break;
 						}
 						io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
 							player,
-							targetedPlayer: data.targetedPlayer,
+							targetedPlayer,
 							playedCards: session.playedCards
 						});
 					}

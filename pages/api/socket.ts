@@ -157,7 +157,6 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					guardAttack?: CardLabel;
 				}) => {
 					const session = sessions.find((s) => s.roomId === data.roomId);
-					//TODO: gérer le cas ou il ne reste que deux joueurs et le deuxieme est sous servant et je dois passer mon tour
 					if (session) {
 						const player = session.players.find((p) => p.id === data.playerId);
 						if (!player) return;
@@ -217,10 +216,14 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 								if (targetedPlayer.id === data.playerId) {
 									// Je me défausse moi même
 									session.playedCards.push(player.cards[0]);
-									player.cards =
-										session.deck.length > 0
-											? [session.deck.shift() as Card]
-											: [session.mysteryCard as Card];
+									if (player.cards[0].label === CardLabel.PRINCESSE) {
+										player.isDead = true;
+									} else {
+										player.cards =
+											session.deck.length > 0
+												? [session.deck.shift() as Card]
+												: [session.mysteryCard as Card];
+									}
 								} else if (targetedPlayer.cards[0].label === CardLabel.PRINCESSE) {
 									// Je fais défausser un joueur qui a la princesse
 									targetedPlayer.isDead = true;

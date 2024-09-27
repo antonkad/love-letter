@@ -179,14 +179,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		const index = players.findIndex((p) => p.id === playerTurnId);
 		const nextPlayer = players[(index + 1) % players.length];
 
-		//TODO: bug la servante ne se désactive pas au début du tour
-		// console.log('next player before!', JSON.parse(JSON.stringify(nextPlayer)));
-		// if (nextPlayer.isProtected) {
-		// 	nextPlayer.isProtected = false;
-		// 	console.log('next player after!', JSON.parse(JSON.stringify(nextPlayer)));
-
-		// 	setPlayers((players) => players.map((p) => (p.id === nextPlayer.id ? nextPlayer : p)));
-		// }
 		setPlayerTurnId(nextPlayer.id);
 	};
 
@@ -304,7 +296,16 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		if (actionPlay?.card.label !== CardLabel.PRINCE) {
 			return players.filter((p) => p.id !== socket.id);
 		}
-		return players;
+
+		// Supprimer la protection de la servante du joueur actuel, le tour de protection etant fini
+		const res = [...players];
+		const currentPlayer = getPlayer(playerTurnId as string);
+		if (!currentPlayer) return [];
+		if (currentPlayer?.isProtected) {
+			currentPlayer.isProtected = false;
+			setPlayers((players) => players.map((p) => (p.id === playerTurnId ? currentPlayer : p)));
+		}
+		return res.map((p) => (p.id === playerTurnId ? currentPlayer : p));
 	};
 
 	const getPlayer = (id: string) => {

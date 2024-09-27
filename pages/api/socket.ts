@@ -200,9 +200,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 									session.playedCards.push(player.cards[0]);
 								}
 								break;
-							// case CardLabel.PRETRE:
-							//TODO: implement
-							// 	break;
+
 							case CardLabel.BARON:
 								if (targetedPlayer.cards[0].value > player.cards[0].value) {
 									player.isDead = true;

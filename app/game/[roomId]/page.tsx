@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
 	const [room, setRoom] = useState<Room>();
-	const [playedCard, setPlayedCard] = useState<Card[]>([]);
+	const [playedCards, setPlayedCards] = useState<Card[]>([]);
 	const [players, setPlayers] = useState<Player[]>([]);
 	const [playerTurnId, setPlayerTurnId] = useState<string>();
 	const [actionPlay, setActionPlay] = useState<{
@@ -26,6 +26,11 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		guardGuess?: CardLabel;
 	}>();
 	const [winners, setWinners] = useState<string>();
+	const [displayRoleByPresteAction, setDisplayRoleByPresteAction] = useState<{
+		targetedPlayer: string;
+		value: string;
+	}>();
+
 	const [deck, setDeck] = useState<Card[]>([]);
 	const deckRef = useRef(deck);
 
@@ -61,7 +66,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		});
 
 		socket.on('cardWithoutAttackHasBeenPlayed', (data: { player: Player; playedCards: Card[] }) => {
-			setPlayedCard(data.playedCards);
+			setPlayedCards(data.playedCards);
 			setPlayers((players) => {
 				const res = players
 					.map((p) => (p.id === data.player.id ? data.player : p))
@@ -75,7 +80,9 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		socket.on(
 			'cardWithAttackHasBeenPlayed',
 			(data: { player: Player; targetedPlayer?: Player; playedCards: Card[] }) => {
-				setPlayedCard(data.playedCards);
+				const lastCardPlayed = data.playedCards[data.playedCards.length - 1];
+
+				setPlayedCards(data.playedCards);
 				setPlayers((players) => {
 					const res = players
 						.map((p) =>
@@ -86,7 +93,21 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									: p
 						)
 						.filter((p) => !p.isDead);
-					passTurnToNextUser(res, data.player.id);
+
+					// Le cas du prete, on affiche un retour utilsateur
+					if (lastCardPlayed.label === CardLabel.PRETRE && data.targetedPlayer) {
+						setDisplayRoleByPresteAction({
+							targetedPlayer: data.targetedPlayer?.name as string,
+							value: data.targetedPlayer?.cards[0].label as string
+						});
+						// Réinitialise la valeur après 5 secondes
+						setTimeout(() => {
+							setDisplayRoleByPresteAction(undefined);
+							passTurnToNextUser(res, data.player.id);
+						}, 5000);
+					} else {
+						passTurnToNextUser(res, data.player.id);
+					}
 
 					return res;
 				});
@@ -121,7 +142,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				(p) => p.cards[0].value === playerWithHighestCard.cards[0].value
 			);
 			if (playersWithSameCard.length > 1) {
-				//Il y a égalité
+				// Il y a égalité
 				const spy = playersWithSameCard.filter((p) => p.hasSpy);
 				let winnerBySpy = '';
 
@@ -210,8 +231,9 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		}
 		return false;
 	};
+
 	const getPlayersWhoCanBeTargeted = () => {
-		//If the card to play is not prince, we can target all players except the current player
+		// Si la carte à jouer n'est pas le Prince, on peut cibler tous les joueurs sauf soi même
 		if (actionPlay?.card.label !== CardLabel.PRINCE) {
 			return players.filter((p) => p.id !== socket.id);
 		}
@@ -222,7 +244,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		return players.find((p) => p.id === id);
 	};
 
-	//Le cas de la comtesse: si le joueur a un roi ou un prince, il doit jouer la comtesse
+	// Le cas de la comtesse: si le joueur a un roi ou un prince, il doit jouer la comtesse
 	const isCardNotPlayable = (card: Card) => {
 		if (card.label === CardLabel.PRINCE || card.label === CardLabel.ROI) {
 			const player = getPlayer(playerTurnId as string);
@@ -244,21 +266,30 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 							Main: {player.cards.map((c) => c.label).join(', ')}
 						</div>
 					))}
-					{playerTurnId && <p>C'est au tour de {getPlayer(playerTurnId)?.name}</p>}
-					<p>Deck :</p> {deck.length} cartes
+					{playerTurnId && !winners && (
+						<p className="mx-auto w-fit rounded-md border border-slate-400 p-2">
+							C'est au tour de {getPlayer(playerTurnId)?.name}
+						</p>
+					)}
+					<p>Deck : {deck.length} cartes </p>
 					<p>Carte jouées :</p>
-					{playedCard.map((card, i) => (
+					{playedCards.map((card, i) => (
 						<div key={`${card.value}-${i}`}>{card.label}</div>
 					))}
 					{/* Current user's turn */}
 					{socket.id === playerTurnId && (
 						<>
-							{getPlayer(playerTurnId as string)?.cards.length === 1 ? (
+							{displayRoleByPresteAction ? (
+								<p>
+									Le rôle de {displayRoleByPresteAction.targetedPlayer} est:{' '}
+									{displayRoleByPresteAction.value}
+								</p>
+							) : getPlayer(playerTurnId as string)?.cards.length === 1 ? (
 								<>{!winners && <Button onClick={() => pickCard()}>Piocher</Button>}</>
 							) : (
 								<>
 									{actionPlay ? (
-										<>
+										<div className="flex gap-2">
 											{actionPlay.targetPlayer && (
 												<>
 													<p>Jouer {actionPlay?.card.label} sur : </p>
@@ -298,9 +329,9 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 											<Button disabled={cantValidateAction()} onClick={() => playCard()}>
 												Valider
 											</Button>
-										</>
+										</div>
 									) : (
-										<>
+										<div className="flex gap-2">
 											{getPlayer(playerTurnId as string)?.cards.map((card, i) => (
 												<div key={`${card.value}-${i}`}>
 													<Button
@@ -311,7 +342,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 													</Button>
 												</div>
 											))}
-										</>
+										</div>
 									)}
 								</>
 							)}

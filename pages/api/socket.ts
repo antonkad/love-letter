@@ -151,7 +151,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				'playCardWithAttack',
 				(data: {
 					card: Card;
-					targetedPlayer: Player;
+					targetedPlayer?: Player;
 					playerId: string;
 					roomId: string;
 					guardAttack?: CardLabel;
@@ -160,8 +160,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					//TODO: gérer le cas ou il ne reste que deux joueurs et le deuxieme est sous servant et je dois passer mon tour
 					if (session) {
 						const player = session.players.find((p) => p.id === data.playerId);
-						const targetedPlayer = session.players.find((p) => p.id === data.targetedPlayer.id);
-						if (!player || !targetedPlayer) return;
+						if (!player) return;
 
 						// Retirer la carte jouée de la main du joueur
 						if (player.cards[0].value === player.cards[1].value) {
@@ -179,6 +178,21 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						if (player.isProtected) {
 							player.isProtected = false;
 						}
+
+						// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
+						if (!data.targetedPlayer) {
+							io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
+								player,
+								targetedPlayer: undefined,
+								playedCards: session.playedCards
+							});
+							return;
+						}
+
+						const targetedPlayer = session.players.find(
+							(p) => p.id === (data.targetedPlayer as Player).id
+						);
+						if (!targetedPlayer) return;
 
 						switch (data.card.label) {
 							case CardLabel.GARDE:

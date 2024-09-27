@@ -72,14 +72,14 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		socket.on(
 			'cardWithAttackHasBeenPlayed',
-			(data: { player: Player; targetedPlayer: Player; playedCards: Card[] }) => {
+			(data: { player: Player; targetedPlayer?: Player; playedCards: Card[] }) => {
 				setPlayedCard(data.playedCards);
 				setPlayers((players) => {
 					const res = players
 						.map((p) =>
 							p.id === data.player.id
 								? data.player
-								: p.id === data.targetedPlayer.id
+								: p.id === data.targetedPlayer?.id
 									? data.targetedPlayer
 									: p
 						)
@@ -156,7 +156,9 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	};
 
 	const cantValidateAction = () => {
-		if (
+		if (getPlayersWhoCanBeTargeted().every((p) => p.isProtected)) {
+			return false;
+		} else if (
 			(actionPlay?.card.label === CardLabel.GARDE && !actionPlay.guardGuess) ||
 			(actionPlay?.targetPlayer && !actionPlay.targetedPlayer)
 		) {

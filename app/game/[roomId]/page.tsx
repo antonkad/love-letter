@@ -1,5 +1,6 @@
 'use client';
 import { Button } from '@/components/ui/button';
+import { CardContent, CardHeader, CardTitle, Card as CardUi } from '@/components/ui/card';
 import {
 	Select,
 	SelectContent,
@@ -30,6 +31,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		targetedPlayer: string;
 		value: string;
 	}>();
+	const [activities, setActivities] = useState<string[]>([]);
+	const activitiesRef = useRef(activities);
 
 	const [deck, setDeck] = useState<Card[]>([]);
 	const deckRef = useRef(deck);
@@ -42,8 +45,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		// Rejoindre la session
 		socket.emit('joinRoom', params.roomId);
 
+		// initialisation de la partie
 		socket.on('roomUpdated', (rooms: Room[]) => {
-			console.log('roomUpdated');
 			const room = rooms.find((room) => room.roomId === params.roomId);
 			if (!room) {
 				setError("La session n'existe pas");
@@ -65,22 +68,33 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			deckRef.current = data.shuffledDeck;
 		});
 
-		socket.on('cardWithoutAttackHasBeenPlayed', (data: { player: Player; playedCards: Card[] }) => {
-			setPlayedCards(data.playedCards);
-			setPlayers((players) => {
-				const res = players
-					.map((p) => (p.id === data.player.id ? data.player : p))
-					.filter((p) => !p.isDead);
-				passTurnToNextUser(res, data.player.id);
+		socket.on(
+			'cardWithoutAttackHasBeenPlayed',
+			(data: { player: Player; playedCards: Card[]; lastCardAction: Card }) => {
+				updateActivities(data);
 
-				return res;
-			});
-		});
+				setPlayedCards(data.playedCards);
+				setPlayers((players) => {
+					const res = players
+						.map((p) => (p.id === data.player.id ? data.player : p))
+						.filter((p) => !p.isDead);
+					passTurnToNextUser(res, data.player.id);
+
+					return res;
+				});
+			}
+		);
 
 		socket.on(
 			'cardWithAttackHasBeenPlayed',
-			(data: { player: Player; targetedPlayer?: Player; playedCards: Card[] }) => {
-				const lastCardPlayed = data.playedCards[data.playedCards.length - 1];
+			(data: {
+				player: Player;
+				targetedPlayer?: Player;
+				playedCards: Card[];
+				lastCardAction: Card;
+				guardAttack?: CardLabel;
+			}) => {
+				updateActivities(data);
 
 				setPlayedCards(data.playedCards);
 				setPlayers((players) => {
@@ -95,7 +109,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						.filter((p) => !p.isDead);
 
 					// Le cas du prete, on affiche un retour utilsateur
-					if (lastCardPlayed.label === CardLabel.PRETRE && data.targetedPlayer) {
+					if (data.lastCardAction.label === CardLabel.PRETRE && data.targetedPlayer) {
 						setDisplayRoleByPresteAction({
 							targetedPlayer: data.targetedPlayer?.name as string,
 							value: data.targetedPlayer?.cards[0].label as string
@@ -113,8 +127,52 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				});
 			}
 		);
+
+		return () => {
+			socket.off('cardhasBeenPickFromDeck');
+			socket.off('cardWithoutAttackHasBeenPlayed');
+			socket.off('cardWithAttackHasBeenPlayed');
+		};
 	}, []);
 
+	const updateActivities = (data: {
+		player: Player;
+		targetedPlayer?: Player;
+		playedCards: Card[];
+		lastCardAction: Card;
+		guardAttack?: CardLabel;
+	}) => {
+		const lastCardPlayed = data.lastCardAction;
+		const act = activitiesRef.current;
+
+		let deadPlayer = '';
+		if (data.player.isDead) {
+			deadPlayer = `${data.player.name} est mort`;
+		} else if (data.targetedPlayer?.isDead) {
+			deadPlayer = `${data.targetedPlayer.name} est mort`;
+		}
+
+		if (lastCardPlayed.label === CardLabel.GARDE) {
+			act.push(
+				`${data.player.name} a joué ${lastCardPlayed.label} sur ${data.targetedPlayer?.name ?? 'personne'} : ${data.guardAttack}. ${deadPlayer}`
+			);
+		} else if (
+			lastCardPlayed.label === CardLabel.ESPIONNE ||
+			lastCardPlayed.label === CardLabel.SERVANTE ||
+			lastCardPlayed.label === CardLabel.CHANCELIER ||
+			lastCardPlayed.label === CardLabel.COMTESSE ||
+			lastCardPlayed.label === CardLabel.PRINCESSE
+		) {
+			act.push(`${data.player.name} a joué ${lastCardPlayed.label}. ${deadPlayer}`);
+		} else {
+			act.push(
+				`${data.player.name} a joué ${lastCardPlayed.label} contre ${data.targetedPlayer?.name ?? 'personne'}. ${deadPlayer}`
+			);
+		}
+
+		setActivities(act);
+		activitiesRef.current = act;
+	};
 	const passTurnToNextUser = (players: Player[], playerTurnId: string) => {
 		setActionPlay(undefined);
 		if (isGameFinished(players)) return;
@@ -259,95 +317,117 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		<div>
 			{error && <p> {error} </p>}
 			{!error && (
-				<div>
-					{players.map((player) => (
-						<div key={player.id} className="flex justify-center gap-2">
-							<p className={`${player.id === playerTurnId && 'font-bold'}`}>{player.name}: </p>
-							Main: {player.cards.map((c) => c.label).join(', ')}
-						</div>
-					))}
-					{playerTurnId && !winners && (
-						<p className="mx-auto w-fit rounded-md border border-slate-400 p-2">
-							C'est au tour de {getPlayer(playerTurnId)?.name}
-						</p>
-					)}
-					<p>Deck : {deck.length} cartes </p>
-					<p>Carte jouées :</p>
-					{playedCards.map((card, i) => (
-						<div key={`${card.value}-${i}`}>{card.label}</div>
-					))}
-					{/* Current user's turn */}
-					{socket.id === playerTurnId && (
-						<>
-							{displayRoleByPresteAction ? (
-								<p>
-									Le rôle de {displayRoleByPresteAction.targetedPlayer} est:{' '}
-									{displayRoleByPresteAction.value}
-								</p>
-							) : getPlayer(playerTurnId as string)?.cards.length === 1 ? (
-								<>{!winners && <Button onClick={() => pickCard()}>Piocher</Button>}</>
-							) : (
-								<>
-									{actionPlay ? (
-										<div className="flex gap-2">
-											{actionPlay.targetPlayer && (
-												<>
-													<p>Jouer {actionPlay?.card.label} sur : </p>
-													<Select onValueChange={changeTargetPlayerValue}>
-														<SelectTrigger className="w-[180px]">
-															<SelectValue placeholder="Choisir un joueur" />
-														</SelectTrigger>
-														<SelectContent>
-															{getPlayersWhoCanBeTargeted().map((player) => (
-																<SelectItem
-																	key={player.id}
-																	value={player.id}
-																	disabled={player.isProtected}
-																>
-																	{player.name}
-																</SelectItem>
-															))}
-														</SelectContent>
-													</Select>
-												</>
-											)}
+				<div className="flex flex-col gap-8">
+					<div>
+						{players.map((player) => (
+							<div key={player.id} className="flex justify-center gap-2">
+								<p className={`${player.id === playerTurnId && 'font-bold'}`}>{player.name}: </p>
+								Main: {player.cards.map((c) => c.label).join(', ')}
+							</div>
+						))}
+						{playerTurnId && !winners && (
+							<p className="mx-auto w-fit rounded-md border border-slate-400 p-2">
+								C'est au tour de {getPlayer(playerTurnId)?.name}
+							</p>
+						)}
+					</div>
 
-											{actionPlay.card.label === CardLabel.GARDE && (
-												<Select onValueChange={changeGuessGuardValue}>
-													<SelectTrigger className="w-[180px]">
-														<SelectValue placeholder="Choisir un rôle" />
-													</SelectTrigger>
-													<SelectContent>
-														{guardGuessList.map((card) => (
-															<SelectItem key={card.value} value={card.label}>
-																{card.label}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-											)}
-											<Button disabled={cantValidateAction()} onClick={() => playCard()}>
-												Valider
-											</Button>
-										</div>
+					<div className="flex w-full justify-evenly">
+						<div>
+							<p>Deck : {deck.length} cartes </p>
+							<p>Carte jouées :</p>
+							{playedCards.map((card, i) => (
+								<div key={`${card.value}-${i}`}>{card.label}</div>
+							))}
+							{/* Current user's turn */}
+							{socket.id === playerTurnId && (
+								<>
+									{displayRoleByPresteAction ? (
+										<p>
+											Le rôle de {displayRoleByPresteAction.targetedPlayer} est:{' '}
+											{displayRoleByPresteAction.value}
+										</p>
+									) : getPlayer(playerTurnId as string)?.cards.length === 1 ? (
+										<>{!winners && <Button onClick={() => pickCard()}>Piocher</Button>}</>
 									) : (
-										<div className="flex gap-2">
-											{getPlayer(playerTurnId as string)?.cards.map((card, i) => (
-												<div key={`${card.value}-${i}`}>
-													<Button
-														disabled={isCardNotPlayable(card)}
-														onClick={() => chooseCardToPlay(card)}
-													>
-														{card.label}
+										<>
+											{actionPlay ? (
+												<div className="flex gap-2">
+													{actionPlay.targetPlayer && (
+														<>
+															<p>Jouer {actionPlay?.card.label} sur : </p>
+															<Select onValueChange={changeTargetPlayerValue}>
+																<SelectTrigger className="w-[180px]">
+																	<SelectValue placeholder="Choisir un joueur" />
+																</SelectTrigger>
+																<SelectContent>
+																	{getPlayersWhoCanBeTargeted().map((player) => (
+																		<SelectItem
+																			key={player.id}
+																			value={player.id}
+																			disabled={player.isProtected}
+																		>
+																			{player.name}
+																		</SelectItem>
+																	))}
+																</SelectContent>
+															</Select>
+														</>
+													)}
+
+													{actionPlay.card.label === CardLabel.GARDE && (
+														<Select onValueChange={changeGuessGuardValue}>
+															<SelectTrigger className="w-[180px]">
+																<SelectValue placeholder="Choisir un rôle" />
+															</SelectTrigger>
+															<SelectContent>
+																{guardGuessList.map((card) => (
+																	<SelectItem key={card.value} value={card.label}>
+																		{card.label}
+																	</SelectItem>
+																))}
+															</SelectContent>
+														</Select>
+													)}
+													<Button disabled={cantValidateAction()} onClick={() => playCard()}>
+														Valider
 													</Button>
 												</div>
-											))}
-										</div>
+											) : (
+												<div className="flex gap-2">
+													{getPlayer(playerTurnId as string)?.cards.map((card, i) => (
+														<div key={`${card.value}-${i}`}>
+															<Button
+																disabled={isCardNotPlayable(card)}
+																onClick={() => chooseCardToPlay(card)}
+															>
+																{card.label}
+															</Button>
+														</div>
+													))}
+												</div>
+											)}
+										</>
 									)}
 								</>
 							)}
-						</>
-					)}
+						</div>
+						<CardUi className={'w-[380px]'}>
+							<CardHeader>
+								<CardTitle>Activité</CardTitle>
+							</CardHeader>
+							<CardContent className="h-[200px] overflow-y-auto pb-6">
+								<div className="flex flex-col gap-2">
+									{activities.map((act) => (
+										<div key={act}>
+											<p>{act}</p>
+										</div>
+									))}
+								</div>
+							</CardContent>
+						</CardUi>
+					</div>
+
 					{winners && <p className="text-3xl font-bold">{winners}</p>}
 				</div>
 			)}

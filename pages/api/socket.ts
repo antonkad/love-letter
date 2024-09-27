@@ -141,7 +141,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
 							player,
-							playedCards: session.playedCards
+							playedCards: session.playedCards,
+							lastCardAction: data.card
 						});
 					}
 				}
@@ -183,7 +184,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 							io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
 								player,
 								targetedPlayer: undefined,
-								playedCards: session.playedCards
+								playedCards: session.playedCards,
+								lastCardAction: data.card,
+								guardAttack: data.guardAttack
 							});
 							return;
 						}
@@ -246,7 +249,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
 							player,
 							targetedPlayer,
-							playedCards: session.playedCards
+							playedCards: session.playedCards,
+							lastCardAction: data.card,
+							guardAttack: data.guardAttack
 						});
 					}
 				}

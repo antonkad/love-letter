@@ -96,3 +96,21 @@
 		@apply bg-background text-foreground;
 	}
 }
+
+@keyframes typing {
+	from {
+		width: 0;
+	}
+	to {
+		width: 100%;
+	}
+}
+
+.typing-text {
+	overflow: hidden; /* Assure que le texte est masqué à la base */
+	white-space: nowrap; /* Évite les sauts de ligne automatiques */
+	border-right: none; /* Pas de curseur */
+	display: inline-block;
+	width: 0;
+	animation: typing 2s steps(40, end) forwards; /* Animation sur 4s */
+}

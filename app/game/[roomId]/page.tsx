@@ -154,7 +154,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		if (lastCardPlayed.label === CardLabel.GARDE) {
 			act.push(
-				`${data.player.name} a joué ${lastCardPlayed.label} sur ${data.targetedPlayer?.name ?? 'personne'} : ${data.guardAttack}. ${deadPlayer}`
+				`${data.player.name} a joué ${lastCardPlayed.label} sur ${data.targetedPlayer?.name ?? 'personne'}${data.targetedPlayer ? ` : ${data.guardAttack}` : ''}. ${deadPlayer}`
 			);
 		} else if (
 			lastCardPlayed.label === CardLabel.ESPIONNE ||
@@ -178,6 +178,15 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		if (isGameFinished(players)) return;
 		const index = players.findIndex((p) => p.id === playerTurnId);
 		const nextPlayer = players[(index + 1) % players.length];
+
+		//TODO: bug la servante ne se désactive pas au début du tour
+		// console.log('next player before!', JSON.parse(JSON.stringify(nextPlayer)));
+		// if (nextPlayer.isProtected) {
+		// 	nextPlayer.isProtected = false;
+		// 	console.log('next player after!', JSON.parse(JSON.stringify(nextPlayer)));
+
+		// 	setPlayers((players) => players.map((p) => (p.id === nextPlayer.id ? nextPlayer : p)));
+		// }
 		setPlayerTurnId(nextPlayer.id);
 	};
 
@@ -416,11 +425,11 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 							<CardHeader>
 								<CardTitle>Activité</CardTitle>
 							</CardHeader>
-							<CardContent className="h-[200px] overflow-y-auto pb-6">
+							<CardContent className="h-[200px] overflow-y-auto">
 								<div className="flex flex-col gap-2">
 									{activities.map((act) => (
 										<div key={act}>
-											<p>{act}</p>
+											<p className="typing-text">{act}</p>
 										</div>
 									))}
 								</div>

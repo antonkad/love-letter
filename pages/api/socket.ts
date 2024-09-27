@@ -113,11 +113,6 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
 
-						//Enlever la protection si le joueur etait protégé au tour précédent
-						if (player.isProtected) {
-							player.isProtected = false;
-						}
-
 						switch (data.card.label) {
 							case CardLabel.ESPIONNE:
 								player.hasSpy = true;
@@ -173,11 +168,6 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
-
-						//Enlever la protection si le joueur etait protégé au tour précédent
-						if (player.isProtected) {
-							player.isProtected = false;
-						}
 
 						// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
 						if (!data.targetedPlayer) {

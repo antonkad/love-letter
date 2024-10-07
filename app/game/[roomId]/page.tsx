@@ -31,6 +31,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	}>();
 	const [activities, setActivities] = useState<string[]>([]);
 	const activitiesRef = useRef(activities);
+	const activitiesContentRef = useRef(null);
 
 	const [deck, setDeck] = useState<Card[]>([]);
 	const deckRef = useRef(deck);
@@ -44,6 +45,13 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		'Avant dernière carte',
 		'Dernière carte'
 	];
+
+	useEffect(() => {
+		if (activitiesContentRef.current) {
+			const el = activitiesContentRef.current as HTMLDivElement;
+			el.scrollTop = el.scrollHeight;
+		}
+	}, [activities]);
 
 	useEffect(() => {
 		// Rejoindre la session
@@ -196,7 +204,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			);
 		}
 
-		setActivities(act);
+		setActivities([...act]);
 		activitiesRef.current = act;
 	};
 
@@ -509,16 +517,19 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 							{/* Current user's turn */}
 							{socket.id === currentPlayerId && <>{renderAction()}</>}
 						</div>
-						<CardUi className={'min-w-[380px]'}>
+						<CardUi className={'w-[380px] rounded-sm'}>
 							<CardHeader>
 								<CardTitle>Activité</CardTitle>
 							</CardHeader>
-							<CardContent className="h-[200px] overflow-auto">
+							<CardContent
+								ref={activitiesContentRef}
+								className="h-[200px] overflow-auto scroll-smooth pb-0"
+							>
 								<div className="flex flex-col gap-2">
 									{activities.map((act) => (
-										<div key={act}>
-											<p className="typing-text">{act}</p>
-										</div>
+										<p key={act} className="typing-text">
+											{act}
+										</p>
 									))}
 								</div>
 							</CardContent>

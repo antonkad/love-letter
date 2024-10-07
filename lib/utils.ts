@@ -9,11 +9,11 @@ export function cn(...inputs: ClassValue[]) {
 export const deck: Card[] = [
 	...Array(2).fill({ value: 0, label: CardLabel.ESPIONNE }),
 	...Array(6).fill({ value: 1, label: CardLabel.GARDE }),
-	...Array(2).fill({ value: 0, label: CardLabel.PRETRE }),
-	...Array(2).fill({ value: 0, label: CardLabel.BARON }),
-	...Array(2).fill({ value: 0, label: CardLabel.SERVANTE }),
-	...Array(2).fill({ value: 0, label: CardLabel.PRINCE }),
-	// ...Array(2).fill({ value: 0, label: CardLabel.CHANCELIER }),
+	...Array(2).fill({ value: 2, label: CardLabel.PRETRE }),
+	...Array(2).fill({ value: 3, label: CardLabel.BARON }),
+	...Array(2).fill({ value: 4, label: CardLabel.SERVANTE }),
+	...Array(2).fill({ value: 5, label: CardLabel.PRINCE }),
+	...Array(2).fill({ value: 6, label: CardLabel.CHANCELIER }),
 	{ value: 7, label: CardLabel.ROI },
 	{ value: 8, label: CardLabel.COMTESSE },
 	{ value: 9, label: CardLabel.PRINCESSE }
@@ -47,3 +47,11 @@ export function shuffleDeck(array: Card[]): Card[] {
 
 	return array;
 }
+
+export const reorder = (list: Card[], startIndex: number, endIndex: number) => {
+	const result = Array.from(list);
+	const [removed] = result.splice(startIndex, 1);
+	result.splice(endIndex, 0, removed);
+
+	return result;
+};

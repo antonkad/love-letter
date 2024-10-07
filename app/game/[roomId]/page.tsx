@@ -10,18 +10,19 @@ import {
 } from '@/components/ui/select';
 
 import { getSocket } from '@/lib/socket';
-import { guardGuessList } from '@/lib/utils';
+import { guardGuessList, reorder } from '@/lib/utils';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
 import { useEffect, useRef, useState } from 'react';
+import { DragDropContext, Draggable, Droppable, DropResult } from 'react-beautiful-dnd';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
 	const [room, setRoom] = useState<Room>();
 	const [playedCards, setPlayedCards] = useState<Card[]>([]);
 	const [players, setPlayers] = useState<Player[]>([]);
-	const [playerTurnId, setPlayerTurnId] = useState<string>();
+	const [currentPlayerId, setCurrentPlayerId] = useState<string>();
 	const [actionPlay, setActionPlay] = useState<ActionPlay | undefined>();
 	const [winners, setWinners] = useState<string>();
 	const [displayRoleByPresteAction, setDisplayRoleByPresteAction] = useState<{
@@ -38,6 +39,12 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 	const socket = getSocket();
 
+	const chancelierTitlesForDragAndDrop = [
+		'Garder en main',
+		'Avant dernière carte',
+		'Dernière carte'
+	];
+
 	useEffect(() => {
 		// Rejoindre la session
 		socket.emit('joinRoom', params.roomId);
@@ -52,7 +59,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			} else {
 				setRoom(room);
 				setPlayers(room.players);
-				setPlayerTurnId(room.players[0].id);
+				setCurrentPlayerId(room.players[0].id);
 				setDeck(room.deck);
 			}
 		});
@@ -69,14 +76,27 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		socket.on(
 			'cardWithoutAttackHasBeenPlayed',
-			(data: { player: Player; playedCards: Card[]; lastCardAction: Card }) => {
-				updateActivities(data);
+			(data: { player: Player; playedCards: Card[]; lastCardAction: Card; deck?: Card[] }) => {
+				if (!data.deck) {
+					// Mettre à jour les activités sauf lorque que l'on replace les cartes au dessous du deck
+					updateActivities(data);
+				}
 
 				setPlayedCards(data.playedCards);
 				setPlayers((players) => {
 					const updatedPlayers = updatePlayers(players, data.player);
 					const res = updatedPlayers.filter(filterAlivePlayers);
-					passTurnToNextUser(res, data.player.id);
+
+					if (data.lastCardAction.label === CardLabel.CHANCELIER && data.deck) {
+						// Mettre à jour le deck suite aux deux cartes remises au dessous grâce au chancelier
+						setDeck(data.deck);
+						deckRef.current = data.deck;
+					}
+
+					// Passe au tour suivant sauf si le joueur à 3 cartes === il est en train de jouer le chancelier
+					if (data.player.cards.length !== 3) {
+						passTurnToNextUser(res, data.player.id);
+					}
 
 					return res;
 				});
@@ -186,7 +206,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		const index = players.findIndex((p) => p.id === playerTurnId);
 		const nextPlayer = players[(index + 1) % players.length];
 
-		setPlayerTurnId(nextPlayer.id);
+		setCurrentPlayerId(nextPlayer.id);
 	};
 
 	const isGameFinished = (players: Player[]) => {
@@ -243,7 +263,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	};
 
 	const pickCard = () => {
-		socket.emit('pickCardFromDeck', (room as Room).roomId, playerTurnId);
+		socket.emit('pickCardFromDeck', (room as Room).roomId, currentPlayerId);
 	};
 
 	const chooseCardToPlay = (card: Card) => {
@@ -257,12 +277,24 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			setActionPlay({ card, targetPlayer: false });
 			socket.emit('playCardWithoutAttack', {
 				card,
-				playerId: playerTurnId,
+				playerId: currentPlayerId,
 				roomId: (room as Room).roomId
 			});
 		} else {
 			setActionPlay({ card, targetPlayer: true });
 		}
+	};
+
+	/**
+	 * Remettre les deux cartes choisies au dessous du deck (chancelier action)
+	 */
+	const replaceCardsBottomDeck = () => {
+		const player = getPlayer(currentPlayerId as string);
+		socket.emit('playChancellorAction', {
+			card: actionPlay?.card,
+			player: player,
+			roomId: (room as Room).roomId
+		});
 	};
 
 	const changeTargetPlayerValue = (targetPlayerId: string) => {
@@ -280,7 +312,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		socket.emit('playCardWithAttack', {
 			card: actionPlay?.card,
 			targetedPlayer: actionPlay?.targetedPlayer,
-			playerId: playerTurnId,
+			playerId: currentPlayerId,
 			roomId: (room as Room).roomId,
 			guardAttack: actionPlay?.guardGuess
 		});
@@ -313,12 +345,26 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	// Le cas de la comtesse: si le joueur a un roi ou un prince, il doit jouer la comtesse
 	const isCardNotPlayable = (card: Card) => {
 		if (card.label === CardLabel.PRINCE || card.label === CardLabel.ROI) {
-			const player = getPlayer(playerTurnId as string);
+			const player = getPlayer(currentPlayerId as string);
 			if (player) {
 				return player.cards.some((c) => c.label === CardLabel.COMTESSE);
 			}
 		}
 		return false;
+	};
+
+	const onDragEnd = (result: DropResult) => {
+		// dropped outside the list
+		if (!result.destination) {
+			return;
+		}
+
+		const player = getPlayer(currentPlayerId as string);
+		if (!player) return;
+		const items = reorder(player.cards, result.source.index, result.destination.index);
+		player.cards = items;
+
+		setPlayers((players) => updatePlayers(players, player));
 	};
 
 	const renderAction = () => {
@@ -330,9 +376,53 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					{displayRoleByPresteAction.value}
 				</p>
 			);
-		} else if (getPlayer(playerTurnId as string)?.cards.length === 1) {
+		} else if (getPlayer(currentPlayerId as string)?.cards.length === 1) {
 			// Si à son tour, le joueur a une seule carte en main et que le jeu n'est pas fini, il doit piocher
 			return <>{!winners && <Button onClick={() => pickCard()}>Piocher</Button>}</>;
+		} else if (getPlayer(currentPlayerId as string)?.cards.length === 3) {
+			// Choix entre les trois cartes à l'action du chancelier
+			return (
+				<DragDropContext onDragEnd={onDragEnd}>
+					<Droppable droppableId="droppable" direction="horizontal">
+						{(provided) => (
+							<div
+								className="grid w-fit grid-cols-3 gap-x-4 gap-y-2 rounded-md bg-stone-300 p-4"
+								ref={provided.innerRef}
+								{...provided.droppableProps}
+							>
+								{chancelierTitlesForDragAndDrop.map((title) => (
+									<p key={title} className="text-center text-sm">
+										{title}
+									</p>
+								))}
+								{getPlayer(currentPlayerId as string)?.cards.map((card, i) => (
+									<Draggable
+										key={`${card.value}-${i}`}
+										draggableId={`${card.value}-${i}`}
+										index={i}
+									>
+										{(provided, snapshot) => (
+											<div
+												ref={provided.innerRef}
+												{...provided.draggableProps}
+												{...provided.dragHandleProps}
+												// style={getItemStyle(snapshot.isDragging, provided.draggableProps.style)}
+												className={`bg-white p-4 ${snapshot.isDragging ? 'border border-stone-500' : 'border-none'}`}
+											>
+												{card.label}
+											</div>
+										)}
+									</Draggable>
+								))}
+								{provided.placeholder}
+								<div className="col-span-3 flex justify-center">
+									<Button onClick={() => replaceCardsBottomDeck()}>Valider</Button>
+								</div>
+							</div>
+						)}
+					</Droppable>
+				</DragDropContext>
+			);
 		} else if (actionPlay) {
 			// Affichage des select pour selectionné action sur un joueur ou un rôle
 			return (
@@ -378,7 +468,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			return (
 				// Affichage des cartes du joueur pour qu'il puisse choisir laquelle jouer
 				<div className="flex gap-2">
-					{getPlayer(playerTurnId as string)?.cards.map((card, i) => (
+					{getPlayer(currentPlayerId as string)?.cards.map((card, i) => (
 						<div key={`${card.value}-${i}`}>
 							<Button disabled={isCardNotPlayable(card)} onClick={() => chooseCardToPlay(card)}>
 								{card.label}
@@ -398,13 +488,13 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					<div>
 						{players.map((player) => (
 							<div key={player.id} className="flex justify-center gap-2">
-								<p className={`${player.id === playerTurnId && 'font-bold'}`}>{player.name}: </p>
+								<p className={`${player.id === currentPlayerId && 'font-bold'}`}>{player.name}: </p>
 								Main: {player.cards.map((c) => c.label).join(', ')}
 							</div>
 						))}
-						{playerTurnId && !winners && (
+						{currentPlayerId && !winners && (
 							<p className="mx-auto w-fit rounded-md border border-slate-400 p-2">
-								C&apos;est au tour de {getPlayer(playerTurnId)?.name}
+								C&apos;est au tour de {getPlayer(currentPlayerId)?.name}
 							</p>
 						)}
 					</div>
@@ -417,7 +507,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 								<div key={`${card.value}-${i}`}>{card.label}</div>
 							))}
 							{/* Current user's turn */}
-							{socket.id === playerTurnId && <>{renderAction()}</>}
+							{socket.id === currentPlayerId && <>{renderAction()}</>}
 						</div>
 						<CardUi className={'min-w-[380px]'}>
 							<CardHeader>

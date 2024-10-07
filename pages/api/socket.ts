@@ -134,11 +134,10 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 								player.isProtected = true;
 								break;
 							case CardLabel.CHANCELIER:
-								//TODO: implement
-								// const card1 = shuffledDeck.shift() as Card;
-								// const card2 = shuffledDeck.shift() as Card;
+								const card1 = session.deck.shift() as Card;
+								const card2 = session.deck.shift() as Card;
+								player.cards = [...player.cards, card1, card2];
 
-								// player.cards = [...player.cards,card1, card2];
 								break;
 							case CardLabel.PRINCESSE:
 								player.isDead = true;
@@ -262,6 +261,26 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					}
 				}
 			);
+
+			socket.on('playChancellorAction', (data: { card: Card; player: Player; roomId: string }) => {
+				const session = getSession(data.roomId);
+				if (session) {
+					const player = getPlayer(session, data.player.id);
+					if (!player || data.player.cards.length !== 3) return;
+
+					const last = data.player.cards.pop() as Card;
+					const beforeLast = data.player.cards.pop() as Card;
+					player.cards = data.player.cards;
+					session.deck.push(beforeLast, last);
+
+					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
+						player,
+						playedCards: session.playedCards,
+						lastCardAction: data.card,
+						deck: session.deck
+					});
+				}
+			});
 
 			socket.on('disconnect', () => {
 				console.log('Client disconnected', socket.id, socket.rooms);

@@ -15,15 +15,3 @@ export enum CardLabel {
 	COMTESSE = 'Comtesse',
 	PRINCESSE = 'Princesse'
 }
-
-export const guardGuessList: Card[] = [
-	{ value: 0, label: 'Espionne' },
-	{ value: 2, label: 'Prêtre' },
-	{ value: 3, label: 'Baron' },
-	{ value: 4, label: 'Servante' },
-	{ value: 5, label: 'Prince' },
-	{ value: 6, label: 'Chancelier' },
-	{ value: 7, label: 'Roi' },
-	{ value: 8, label: 'Comtesse' },
-	{ value: 9, label: 'Princesse' }
-];

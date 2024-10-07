@@ -1,4 +1,4 @@
-import { Card } from '@/models/Card';
+import { Card, CardLabel } from '@/models/Card';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -7,27 +7,28 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const deck: Card[] = [
-	{ value: 0, label: 'Espionne' },
-	{ value: 0, label: 'Espionne' },
-	{ value: 1, label: 'Garde' },
-	{ value: 1, label: 'Garde' },
-	{ value: 1, label: 'Garde' },
-	{ value: 1, label: 'Garde' },
-	{ value: 1, label: 'Garde' },
-	{ value: 1, label: 'Garde' },
-	{ value: 2, label: 'Prêtre' },
-	{ value: 2, label: 'Prêtre' },
-	{ value: 3, label: 'Baron' },
-	{ value: 3, label: 'Baron' },
-	{ value: 4, label: 'Servante' },
-	{ value: 4, label: 'Servante' },
-	{ value: 5, label: 'Prince' },
-	{ value: 5, label: 'Prince' },
-	// { value: 6, label: 'Chancelier' },
-	// { value: 6, label: 'Chancelier' },
-	{ value: 7, label: 'Roi' },
-	{ value: 8, label: 'Comtesse' },
-	{ value: 9, label: 'Princesse' }
+	...Array(2).fill({ value: 0, label: CardLabel.ESPIONNE }),
+	...Array(6).fill({ value: 1, label: CardLabel.GARDE }),
+	...Array(2).fill({ value: 0, label: CardLabel.PRETRE }),
+	...Array(2).fill({ value: 0, label: CardLabel.BARON }),
+	...Array(2).fill({ value: 0, label: CardLabel.SERVANTE }),
+	...Array(2).fill({ value: 0, label: CardLabel.PRINCE }),
+	// ...Array(2).fill({ value: 0, label: CardLabel.CHANCELIER }),
+	{ value: 7, label: CardLabel.ROI },
+	{ value: 8, label: CardLabel.COMTESSE },
+	{ value: 9, label: CardLabel.PRINCESSE }
+];
+
+export const guardGuessList: Card[] = [
+	{ value: 0, label: CardLabel.ESPIONNE },
+	{ value: 2, label: CardLabel.PRETRE },
+	{ value: 3, label: CardLabel.BARON },
+	{ value: 4, label: CardLabel.SERVANTE },
+	{ value: 5, label: CardLabel.PRINCE },
+	{ value: 6, label: CardLabel.CHANCELIER },
+	{ value: 7, label: CardLabel.ROI },
+	{ value: 8, label: CardLabel.COMTESSE },
+	{ value: 9, label: CardLabel.PRINCESSE }
 ];
 
 export function shuffleDeck(array: Card[]): Card[] {

@@ -16,6 +16,14 @@ type NextApiResponseWithSocket = NextApiResponse & {
 };
 const sessions: Room[] = []; // Sessions stockées en mémoire
 
+const getSession = (roomId: string) => {
+	return sessions.find((s) => s.roomId === roomId);
+};
+
+const getPlayer = (session: Room, playerId: string) => {
+	return session.players.find((p) => p.id === playerId);
+};
+
 export default function handler(req: NextApiRequest, res: NextApiResponseWithSocket) {
 	if (!res.socket.server.io) {
 		console.log('Starting Socket.IO server...');
@@ -49,7 +57,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 			// Rejoindre une session
 			socket.on('joinRoom', (roomId: string, playerName?: string) => {
-				const session = sessions.find((s) => s.roomId === roomId);
+				const session = getSession(roomId);
 				if (session) {
 					if (playerName) {
 						session.players.push({ id: socket.id, name: playerName, cards: [] });
@@ -61,7 +69,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			});
 
 			socket.on('startGame', (room: Room) => {
-				const session = sessions.find((s) => s.roomId === room.roomId);
+				const session = getSession(room.roomId);
 				if (session) {
 					session.gameStarted = true;
 
@@ -82,11 +90,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			});
 
 			socket.on('pickCardFromDeck', (roomId: string, playerId: string) => {
-				const session = sessions.find((s) => s.roomId === roomId);
+				const session = getSession(roomId);
 				if (session) {
 					const newCard = session.deck.shift() as Card;
 					// Assigner la nouvelle carte au joueur
-					const player = session.players.find((p) => p.id === playerId);
+					const player = getPlayer(session, playerId);
 					if (!player) return;
 					player.cards = [...player.cards, newCard];
 					io.to(roomId).emit('cardhasBeenPickFromDeck', { player, shuffledDeck: session.deck });
@@ -96,9 +104,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			socket.on(
 				'playCardWithoutAttack',
 				(data: { card: Card; playerId: string; roomId: string }) => {
-					const session = sessions.find((s) => s.roomId === data.roomId);
+					const session = getSession(data.roomId);
 					if (session) {
-						const player = session.players.find((p) => p.id === data.playerId);
+						const player = getPlayer(session, data.playerId);
 						if (!player) return;
 
 						// Retirer la carte jouée de la main du joueur
@@ -112,6 +120,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
+
+						//Retirer la protection du tour d'avant
+						if (player.isProtected) {
+							player.isProtected = false;
+						}
 
 						switch (data.card.label) {
 							case CardLabel.ESPIONNE:
@@ -152,9 +165,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					roomId: string;
 					guardAttack?: CardLabel;
 				}) => {
-					const session = sessions.find((s) => s.roomId === data.roomId);
+					const session = getSession(data.roomId);
 					if (session) {
-						const player = session.players.find((p) => p.id === data.playerId);
+						const player = getPlayer(session, data.playerId);
 						if (!player) return;
 
 						// Retirer la carte jouée de la main du joueur
@@ -169,6 +182,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
 
+						//Retirer la protection du tour d'avant
+						if (player.isProtected) {
+							player.isProtected = false;
+						}
+
 						// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
 						if (!data.targetedPlayer) {
 							io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
@@ -181,9 +199,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 							return;
 						}
 
-						const targetedPlayer = session.players.find(
-							(p) => p.id === (data.targetedPlayer as Player).id
-						);
+						const targetedPlayer = getPlayer(session, data.targetedPlayer.id);
 						if (!targetedPlayer) return;
 
 						switch (data.card.label) {

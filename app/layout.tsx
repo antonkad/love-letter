@@ -26,7 +26,7 @@ export default function RootLayout({
 	return (
 		<html lang="en" className="h-screen">
 			<body className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-				<div className="min-h-full w-full">{children}</div>
+				<div className="min-h-full w-full p-4">{children}</div>
 			</body>
 		</html>
 	);

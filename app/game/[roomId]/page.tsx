@@ -1,22 +1,16 @@
 'use client';
-import { Button } from '@/components/ui/button';
-import { CardContent, CardHeader, CardTitle, Card as CardUi } from '@/components/ui/card';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue
-} from '@/components/ui/select';
+import Players from '@/components/Players';
+import React from 'react';
 
+import Activities from '@/components/Activities';
+import PlayCard from '@/components/PlayCard';
+import Table from '@/components/Table';
 import { getSocket } from '@/lib/socket';
-import { guardGuessList, reorder } from '@/lib/utils';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
 import { useEffect, useRef, useState } from 'react';
-import { DragDropContext, Draggable, Droppable, DropResult } from 'react-beautiful-dnd';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
 	const [room, setRoom] = useState<Room>();
@@ -31,7 +25,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	}>();
 	const [activities, setActivities] = useState<string[]>([]);
 	const activitiesRef = useRef(activities);
-	const activitiesContentRef = useRef(null);
 
 	const [deck, setDeck] = useState<Card[]>([]);
 	const deckRef = useRef(deck);
@@ -39,19 +32,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	const [error, setError] = useState<string | undefined>();
 
 	const socket = getSocket();
-
-	const chancelierTitlesForDragAndDrop = [
-		'Garder en main',
-		'Avant dernière carte',
-		'Dernière carte'
-	];
-
-	useEffect(() => {
-		if (activitiesContentRef.current) {
-			const el = activitiesContentRef.current as HTMLDivElement;
-			el.scrollTop = el.scrollHeight;
-		}
-	}, [activities]);
 
 	useEffect(() => {
 		// Rejoindre la session
@@ -90,7 +70,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					updateActivities(data);
 				}
 
-				setPlayedCards(data.playedCards);
+				setPlayedCards([...data.playedCards]);
 				setPlayers((players) => {
 					const updatedPlayers = updatePlayers(players, data.player);
 					const res = updatedPlayers.filter(filterAlivePlayers);
@@ -106,7 +86,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						passTurnToNextUser(res, data.player.id);
 					}
 
-					return res;
+					return [...res];
 				});
 			}
 		);
@@ -122,7 +102,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			}) => {
 				updateActivities(data);
 
-				setPlayedCards(data.playedCards);
+				setPlayedCards([...data.playedCards]);
 				setPlayers((players) => {
 					let updatedPlayers = updatePlayers(players, data.player);
 					if (data.targetedPlayer) {
@@ -131,6 +111,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					const res = updatedPlayers.filter(filterAlivePlayers);
 
 					// Le cas du prete, on affiche un retour utilsateur
+					//TODO: mettre en modal plutot que timeout ?
 					if (data.lastCardAction.label === CardLabel.PRETRE && data.targetedPlayer) {
 						setDisplayRoleByPresteAction({
 							targetedPlayer: data.targetedPlayer?.name,
@@ -305,17 +286,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		});
 	};
 
-	const changeTargetPlayerValue = (targetPlayerId: string) => {
-		const action = { ...actionPlay };
-		action.targetedPlayer = getPlayer(targetPlayerId);
-		setActionPlay(action as ActionPlay);
-	};
-
-	const changeGuessGuardValue = (value: CardLabel) => {
-		const action = { ...actionPlay };
-		action.guardGuess = value;
-		setActionPlay(action as ActionPlay);
-	};
 	const playCard = () => {
 		socket.emit('playCardWithAttack', {
 			card: actionPlay?.card,
@@ -326,220 +296,66 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		});
 	};
 
-	const cantValidateAction = () => {
-		if (getPlayersWhoCanBeTargeted().every((p) => p.isProtected)) {
-			return false;
-		} else if (
-			(actionPlay?.card.label === CardLabel.GARDE && !actionPlay.guardGuess) ||
-			(actionPlay?.targetPlayer && !actionPlay.targetedPlayer)
-		) {
-			return true;
-		}
-		return false;
-	};
-
-	const getPlayersWhoCanBeTargeted = () => {
-		// Si la carte à jouer n'est pas le Prince, on peut cibler tous les joueurs sauf soi même
-		if (actionPlay?.card.label !== CardLabel.PRINCE) {
-			return players.filter((p) => p.id !== socket.id);
-		}
-		return players;
-	};
-
 	const getPlayer = (id: string) => {
 		return players.find((p) => p.id === id);
 	};
 
-	// Le cas de la comtesse: si le joueur a un roi ou un prince, il doit jouer la comtesse
-	const isCardNotPlayable = (card: Card) => {
-		if (card.label === CardLabel.PRINCE || card.label === CardLabel.ROI) {
-			const player = getPlayer(currentPlayerId as string);
-			if (player) {
-				return player.cards.some((c) => c.label === CardLabel.COMTESSE);
-			}
-		}
-		return false;
-	};
-
-	const onDragEnd = (result: DropResult) => {
-		// dropped outside the list
-		if (!result.destination) {
-			return;
-		}
-
-		const player = getPlayer(currentPlayerId as string);
-		if (!player) return;
-		const items = reorder(player.cards, result.source.index, result.destination.index);
-		player.cards = items;
-
-		setPlayers((players) => updatePlayers(players, player));
-	};
-
-	const renderAction = () => {
-		if (displayRoleByPresteAction) {
-			// Affichage du rôle de la cible du prêtre
-			return (
-				<p>
-					Le rôle de {displayRoleByPresteAction.targetedPlayer} est:{' '}
-					{displayRoleByPresteAction.value}
-				</p>
-			);
-		} else if (getPlayer(currentPlayerId as string)?.cards.length === 1) {
-			// Si à son tour, le joueur a une seule carte en main et que le jeu n'est pas fini, il doit piocher
-			return <>{!winners && <Button onClick={() => pickCard()}>Piocher</Button>}</>;
-		} else if (getPlayer(currentPlayerId as string)?.cards.length === 3) {
-			// Choix entre les trois cartes à l'action du chancelier
-			return (
-				<DragDropContext onDragEnd={onDragEnd}>
-					<Droppable droppableId="droppable" direction="horizontal">
-						{(provided) => (
-							<div
-								className="grid w-fit grid-cols-3 gap-x-4 gap-y-2 rounded-md bg-stone-300 p-4"
-								ref={provided.innerRef}
-								{...provided.droppableProps}
-							>
-								{chancelierTitlesForDragAndDrop.map((title) => (
-									<p key={title} className="text-center text-sm">
-										{title}
-									</p>
-								))}
-								{getPlayer(currentPlayerId as string)?.cards.map((card, i) => (
-									<Draggable
-										key={`${card.value}-${i}`}
-										draggableId={`${card.value}-${i}`}
-										index={i}
-									>
-										{(provided, snapshot) => (
-											<div
-												ref={provided.innerRef}
-												{...provided.draggableProps}
-												{...provided.dragHandleProps}
-												// style={getItemStyle(snapshot.isDragging, provided.draggableProps.style)}
-												className={`bg-white p-4 ${snapshot.isDragging ? 'border border-stone-500' : 'border-none'}`}
-											>
-												{card.label}
-											</div>
-										)}
-									</Draggable>
-								))}
-								{provided.placeholder}
-								<div className="col-span-3 flex justify-center">
-									<Button onClick={() => replaceCardsBottomDeck()}>Valider</Button>
-								</div>
-							</div>
-						)}
-					</Droppable>
-				</DragDropContext>
-			);
-		} else if (actionPlay) {
-			// Affichage des select pour selectionné action sur un joueur ou un rôle
-			return (
-				<div className="flex gap-2">
-					{actionPlay.targetPlayer && (
-						<>
-							<p>Jouer {actionPlay?.card.label} sur : </p>
-							<Select onValueChange={changeTargetPlayerValue}>
-								<SelectTrigger className="w-[180px]">
-									<SelectValue placeholder="Choisir un joueur" />
-								</SelectTrigger>
-								<SelectContent>
-									{getPlayersWhoCanBeTargeted().map((player) => (
-										<SelectItem key={player.id} value={player.id} disabled={player.isProtected}>
-											{player.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</>
-					)}
-
-					{actionPlay.card.label === CardLabel.GARDE && (
-						<Select onValueChange={changeGuessGuardValue}>
-							<SelectTrigger className="w-[180px]">
-								<SelectValue placeholder="Choisir un rôle" />
-							</SelectTrigger>
-							<SelectContent>
-								{guardGuessList.map((card) => (
-									<SelectItem key={card.value} value={card.label}>
-										{card.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					)}
-					<Button disabled={cantValidateAction()} onClick={() => playCard()}>
-						Valider
-					</Button>
-				</div>
-			);
-		} else {
-			return (
-				// Affichage des cartes du joueur pour qu'il puisse choisir laquelle jouer
-				<div className="flex gap-2">
-					{getPlayer(currentPlayerId as string)?.cards.map((card, i) => (
-						<div key={`${card.value}-${i}`}>
-							<Button disabled={isCardNotPlayable(card)} onClick={() => chooseCardToPlay(card)}>
-								{card.label}
-							</Button>
-						</div>
-					))}
-				</div>
-			);
-		}
-	};
-
 	return (
-		<div>
+		<>
 			{error && <p> {error} </p>}
 			{!error && (
-				<div className="flex flex-col gap-8">
-					<div>
-						{players.map((player) => (
-							<div key={player.id} className="flex justify-center gap-2">
-								<p className={`${player.id === currentPlayerId && 'font-bold'}`}>{player.name}: </p>
-								Main: {player.cards.map((c) => c.label).join(', ')}
-							</div>
-						))}
-						{currentPlayerId && !winners && (
-							<p className="mx-auto w-fit rounded-md border border-slate-400 p-2">
-								C&apos;est au tour de {getPlayer(currentPlayerId)?.name}
-							</p>
-						)}
-					</div>
+				<>
+					{currentPlayerId && socket?.id && (
+						<div className="flex flex-col items-center justify-center gap-4">
+							<Players players={players} currentPlayerId={currentPlayerId} />
 
-					<div className="flex w-full flex-col gap-8">
-						<div>
-							<p>Deck : {deck.length} cartes </p>
-							<p>Carte jouées :</p>
-							{playedCards.map((card, i) => (
-								<div key={`${card.value}-${i}`}>{card.label}</div>
-							))}
+							<Table
+								deck={deck}
+								playedCards={playedCards}
+								currentPlayer={getPlayer(currentPlayerId)}
+								winners={winners}
+								socketId={socket.id}
+								onDrawCard={pickCard}
+							></Table>
+
 							{/* Current user's turn */}
-							{socket.id === currentPlayerId && <>{renderAction()}</>}
-						</div>
-						<CardUi className={'w-[380px] rounded-sm'}>
-							<CardHeader>
-								<CardTitle>Activité</CardTitle>
-							</CardHeader>
-							<CardContent
-								ref={activitiesContentRef}
-								className="h-[200px] overflow-auto scroll-smooth pb-0"
-							>
-								<div className="flex flex-col gap-2">
-									{activities.map((act) => (
-										<p key={act} className="typing-text">
-											{act}
-										</p>
+							{socket.id === currentPlayerId && getPlayer(currentPlayerId)?.cards.length === 2 ? (
+								<PlayCard
+									displayRoleByPresteAction={displayRoleByPresteAction}
+									currentPlayerId={currentPlayerId}
+									players={players}
+									socketId={socket.id}
+									actionPlay={actionPlay}
+									setActionPlay={setActionPlay}
+									onReplaceCardsBottomDeck={replaceCardsBottomDeck}
+									onPlayCard={playCard}
+									onChooseCardToPlay={chooseCardToPlay}
+									onUpdatePlayer={(player) =>
+										setPlayers((players) => updatePlayers(players, player))
+									}
+								></PlayCard>
+							) : (
+								<>
+									{/* Each player sees his card */}
+									{players.map((player) => (
+										<React.Fragment key={player.id}>
+											{socket.id === player.id && (
+												<div className="flex h-20 w-fit items-center justify-center rounded-md bg-primary p-2 text-sm font-medium text-white shadow-lg">
+													{player.cards[0].label}
+												</div>
+											)}
+										</React.Fragment>
 									))}
-								</div>
-							</CardContent>
-						</CardUi>
-					</div>
+								</>
+							)}
 
-					{winners && <p className="text-3xl font-bold">{winners}</p>}
-				</div>
+							<Activities activities={activities} />
+							{winners && <p className="text-3xl font-bold">{winners}</p>}
+						</div>
+					)}
+				</>
 			)}
-		</div>
+		</>
 	);
 };
 

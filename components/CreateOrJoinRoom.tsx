@@ -26,7 +26,6 @@ const CreateOrJoinRoom = () => {
 
 	useEffect(() => {
 		socket.on('roomUpdated', (rooms: Room[]) => {
-			console.log('romm updated', rooms);
 			setRooms(rooms);
 		});
 	}, []);

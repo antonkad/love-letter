@@ -1,6 +1,15 @@
 'use client';
 
+import {
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogHeader,
+	AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Card as CardUi } from '@/components/ui/card';
+
 import {
 	Select,
 	SelectContent,
@@ -8,12 +17,14 @@ import {
 	SelectTrigger,
 	SelectValue
 } from '@/components/ui/select';
-
 import { guardGuessList, reorder } from '@/lib/utils';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
+import { useEffect, useState } from 'react';
 import { DragDropContext, Draggable, Droppable, DropResult } from 'react-beautiful-dnd';
+import { Progress } from './ui/progress';
+
 interface Props {
 	displayRoleByPresteAction:
 		| {
@@ -44,11 +55,30 @@ const PlayCard = ({
 	onChooseCardToPlay,
 	onUpdatePlayer
 }: Props) => {
+	const [progress, setProgress] = useState(0);
+
 	const chancelierTitlesForDragAndDrop = [
 		'Garder en main',
 		'Avant dernière carte',
 		'Dernière carte'
 	];
+
+	useEffect(() => {
+		if (displayRoleByPresteAction) {
+			const interval = setInterval(() => {
+				setProgress((prev) => {
+					if (prev < 100) {
+						return prev + 1;
+					} else {
+						clearInterval(interval);
+						return 100;
+					}
+				});
+			}, 40);
+
+			return () => clearInterval(interval);
+		}
+	}, [displayRoleByPresteAction]);
 
 	const getPlayer = (id: string) => {
 		return players.find((p) => p.id === id);
@@ -115,10 +145,20 @@ const PlayCard = ({
 		if (displayRoleByPresteAction) {
 			// Affichage du rôle de la cible du prêtre
 			return (
-				<p>
-					Le rôle de {displayRoleByPresteAction.targetedPlayer} est:{' '}
-					{displayRoleByPresteAction.value}
-				</p>
+				<AlertDialog open={!!displayRoleByPresteAction}>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Action du prêtre</AlertDialogTitle>
+							<AlertDialogDescription className="flex flex-col gap-6">
+								<p>
+									Le rôle de {displayRoleByPresteAction.targetedPlayer} est{' '}
+									<span className="font-bold">{displayRoleByPresteAction.value}</span>
+								</p>
+								<Progress value={progress}></Progress>
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+					</AlertDialogContent>
+				</AlertDialog>
 			);
 		} else if (getPlayer(currentPlayerId)?.cards.length === 3) {
 			// Choix entre les trois cartes à l'action du chancelier
@@ -126,8 +166,8 @@ const PlayCard = ({
 				<DragDropContext onDragEnd={onDragEnd}>
 					<Droppable droppableId="droppable" direction="horizontal">
 						{(provided) => (
-							<div
-								className="grid w-fit grid-cols-3 gap-x-4 gap-y-2 rounded-md bg-stone-300 p-4"
+							<CardUi
+								className="grid w-fit grid-cols-3 gap-x-4 gap-y-2 p-4"
 								ref={provided.innerRef}
 								{...provided.droppableProps}
 							>
@@ -147,7 +187,7 @@ const PlayCard = ({
 												ref={provided.innerRef}
 												{...provided.draggableProps}
 												{...provided.dragHandleProps}
-												className={`bg-white p-4 ${snapshot.isDragging ? 'border border-stone-500' : 'border-none'}`}
+												className={`bg-background p-2 ${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
 											>
 												{card.label}
 											</div>
@@ -158,7 +198,7 @@ const PlayCard = ({
 								<div className="col-span-3 flex justify-center">
 									<Button onClick={() => onReplaceCardsBottomDeck()}>Valider</Button>
 								</div>
-							</div>
+							</CardUi>
 						)}
 					</Droppable>
 				</DragDropContext>
@@ -224,6 +264,6 @@ const PlayCard = ({
 		}
 	};
 
-	return <> {renderAction()}</>;
+	return <>{renderAction()}</>;
 };
 export default PlayCard;

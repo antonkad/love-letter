@@ -9,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 export const deck: Card[] = [
 	...Array(2).fill({ value: 0, label: CardLabel.ESPIONNE }),
 	...Array(6).fill({ value: 1, label: CardLabel.GARDE }),
-	...Array(2).fill({ value: 2, label: CardLabel.PRETRE }),
+	...Array(20).fill({ value: 2, label: CardLabel.PRETRE }),
 	...Array(2).fill({ value: 3, label: CardLabel.BARON }),
 	...Array(2).fill({ value: 4, label: CardLabel.SERVANTE }),
 	...Array(2).fill({ value: 5, label: CardLabel.PRINCE }),

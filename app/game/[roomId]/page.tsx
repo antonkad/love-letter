@@ -111,7 +111,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					const res = updatedPlayers.filter(filterAlivePlayers);
 
 					// Le cas du prete, on affiche un retour utilsateur
-					//TODO: mettre en modal plutot que timeout ?
 					if (data.lastCardAction.label === CardLabel.PRETRE && data.targetedPlayer) {
 						setDisplayRoleByPresteAction({
 							targetedPlayer: data.targetedPlayer?.name,
@@ -126,7 +125,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						passTurnToNextUser(res, data.player.id);
 					}
 
-					return res;
+					return [...res];
 				});
 			}
 		);
@@ -305,21 +304,24 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			{error && <p> {error} </p>}
 			{!error && (
 				<>
-					{currentPlayerId && socket?.id && (
+					{socket?.id && (
 						<div className="flex flex-col items-center justify-center gap-4">
 							<Players players={players} currentPlayerId={currentPlayerId} />
 
 							<Table
 								deck={deck}
 								playedCards={playedCards}
-								currentPlayer={getPlayer(currentPlayerId)}
+								currentPlayer={getPlayer(currentPlayerId as string)}
 								winners={winners}
 								socketId={socket.id}
 								onDrawCard={pickCard}
 							></Table>
 
 							{/* Current user's turn */}
-							{socket.id === currentPlayerId && getPlayer(currentPlayerId)?.cards.length === 2 ? (
+							{socket.id === currentPlayerId &&
+							(getPlayer(currentPlayerId)?.cards.length === 2 ||
+								getPlayer(currentPlayerId)?.cards.length === 3 ||
+								displayRoleByPresteAction) ? (
 								<PlayCard
 									displayRoleByPresteAction={displayRoleByPresteAction}
 									currentPlayerId={currentPlayerId}
@@ -348,9 +350,9 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									))}
 								</>
 							)}
+							{winners && <p className="text-3xl font-bold">{winners}</p>}
 
 							<Activities activities={activities} />
-							{winners && <p className="text-3xl font-bold">{winners}</p>}
 						</div>
 					)}
 				</>

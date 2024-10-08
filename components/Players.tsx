@@ -4,7 +4,7 @@ import { Player } from '@/models/Player';
 
 interface Props {
 	players: Player[];
-	currentPlayerId: string;
+	currentPlayerId: string | undefined;
 }
 
 const Players = ({ players, currentPlayerId }: Props) => {

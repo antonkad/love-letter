@@ -1,6 +1,7 @@
 'use client';
 
 import { Player } from '@/models/Player';
+import CardComponent from './CardComponent';
 
 interface Props {
 	players: Player[];
@@ -14,7 +15,7 @@ const Players = ({ players, currentPlayerId }: Props) => {
 				<div key={player.id} className="flex flex-col flex-wrap items-center gap-2">
 					<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>{player.name}</p>
 					{/* carte de dos  */}
-					<div className="h-20 w-12 rounded-md bg-primary shadow-lg"></div>
+					<CardComponent></CardComponent>
 				</div>
 			))}
 		</div>

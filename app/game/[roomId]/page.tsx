@@ -307,7 +307,10 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				<>
 					{socket?.id && (
 						<div className="flex flex-col items-center justify-center gap-4">
-							<Players players={players} currentPlayerId={currentPlayerId} />
+							<Players
+								players={players.filter((p) => p.id !== socket.id)}
+								currentPlayerId={currentPlayerId}
+							/>
 
 							<Table
 								deck={deck}
@@ -343,7 +346,12 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									{players.map((player) => (
 										<React.Fragment key={player.id}>
 											{socket.id === player.id && (
-												<CardComponent>{player.cards[0].label}</CardComponent>
+												<div className="flex flex-col gap-2 text-center">
+													<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
+														{getPlayer(player.id)?.name}
+													</p>
+													<CardComponent>{player.cards[0].label}</CardComponent>
+												</div>
 											)}
 										</React.Fragment>
 									))}

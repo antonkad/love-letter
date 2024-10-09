@@ -346,7 +346,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									{players.map((player) => (
 										<React.Fragment key={player.id}>
 											{socket.id === player.id && (
-												<div className="flex flex-col gap-2 text-center">
+												<div className="flex flex-col gap-1 text-center">
 													<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
 														{getPlayer(player.id)?.name}
 													</p>

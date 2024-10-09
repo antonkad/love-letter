@@ -250,13 +250,13 @@ const PlayCard = ({
 				<div className="flex gap-2">
 					{getPlayer(currentPlayerId)?.cards.map((card, i) => (
 						<div key={`${card.value}-${i}`}>
-							<Button
-								className="h-20 w-fit p-2"
+							<CardComponent
+								className="cursor-pointer"
 								disabled={isCardNotPlayable(card)}
 								onClick={() => onChooseCardToPlay(card)}
 							>
 								{card.label}
-							</Button>
+							</CardComponent>
 						</div>
 					))}
 				</div>

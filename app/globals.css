@@ -34,10 +34,10 @@
 
 @layer base {
 	:root {
-		--background: 347 52% 95%;
+		--background: 30 63% 95%;
 		--foreground: 347 5% 10%;
-		--card: 347 50% 90%;
-		--card-foreground: 347 5% 15%;
+		--card: 30 50% 90%;
+		--card-foreground: 30 5% 15%;
 		--popover: 347 52% 95%;
 		--popover-foreground: 347 95% 10%;
 		--primary: 347 72% 34%;
@@ -46,8 +46,8 @@
 		--secondary-foreground: 0 0% 0%;
 		--muted: 309 30% 85%;
 		--muted-foreground: 347 5% 40%;
-		--accent: 309 30% 80%;
-		--accent-foreground: 347 5% 15%;
+		--accent: -8 30% 80%;
+		--accent-foreground: 30 5% 15%;
 		--destructive: 0 52% 50%;
 		--destructive-foreground: 347 5% 90%;
 		--border: 347 30% 52%;

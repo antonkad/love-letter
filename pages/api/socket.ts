@@ -134,6 +134,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 								player.isProtected = true;
 								break;
 							case CardLabel.CHANCELIER:
+								//TODO: gérer si il n'y a + que 1 carte dans deck, prendre la carte mystere
+								//TODO: gérer si il n'y a plus de carte dans le deck, ne rien faire
 								const card1 = session.deck.shift() as Card;
 								const card2 = session.deck.shift() as Card;
 								player.cards = [...player.cards, card1, card2];

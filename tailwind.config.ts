@@ -55,6 +55,22 @@ const config: Config = {
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',
 				sm: 'calc(var(--radius) - 4px)'
+			},
+			animation: {
+				'bounce-shake': 'bounce-shake 1s ease-in-out infinite',
+				blink: 'blink 1s linear infinite'
+			},
+			keyframes: {
+				'bounce-shake': {
+					'0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+					'25%': { transform: 'translateY(-5px) rotate(-2deg)' },
+					'50%': { transform: 'translateY(0) rotate(2deg)' },
+					'75%': { transform: 'translateY(-5px) rotate(-2deg)' }
+				},
+				blink: {
+					'0%, 100%': { opacity: '1' },
+					'50%': { opacity: '0.5' }
+				}
 			}
 		}
 	},

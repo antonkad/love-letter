@@ -3,6 +3,7 @@ import Players from '@/components/Players';
 import React from 'react';
 
 import Activities from '@/components/Activities';
+import CardComponent from '@/components/CardComponent';
 import PlayCard from '@/components/PlayCard';
 import Table from '@/components/Table';
 import { getSocket } from '@/lib/socket';
@@ -342,9 +343,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									{players.map((player) => (
 										<React.Fragment key={player.id}>
 											{socket.id === player.id && (
-												<div className="flex h-20 w-fit items-center justify-center rounded-md bg-primary p-2 text-sm font-medium text-white shadow-lg">
-													{player.cards[0].label}
-												</div>
+												<CardComponent>{player.cards[0].label}</CardComponent>
 											)}
 										</React.Fragment>
 									))}

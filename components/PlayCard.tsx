@@ -1,5 +1,6 @@
 'use client';
 
+import CardComponent from '@/components/CardComponent';
 import {
 	AlertDialog,
 	AlertDialogContent,
@@ -9,7 +10,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card as CardUi } from '@/components/ui/card';
-
 import {
 	Select,
 	SelectContent,
@@ -167,12 +167,12 @@ const PlayCard = ({
 					<Droppable droppableId="droppable" direction="horizontal">
 						{(provided) => (
 							<CardUi
-								className="grid w-fit grid-cols-3 gap-x-4 gap-y-2 p-4"
+								className="grid w-fit grid-cols-3 place-items-center gap-x-4 gap-y-2 p-4"
 								ref={provided.innerRef}
 								{...provided.droppableProps}
 							>
 								{chancelierTitlesForDragAndDrop.map((title) => (
-									<p key={title} className="text-center text-sm">
+									<p key={title} className="text-sm">
 										{title}
 									</p>
 								))}
@@ -183,21 +183,21 @@ const PlayCard = ({
 										index={i}
 									>
 										{(provided, snapshot) => (
-											<div
+											<CardComponent
 												ref={provided.innerRef}
 												{...provided.draggableProps}
 												{...provided.dragHandleProps}
-												className={`bg-background p-2 ${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
+												className={`${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
 											>
 												{card.label}
-											</div>
+											</CardComponent>
 										)}
 									</Draggable>
 								))}
 								{provided.placeholder}
-								<div className="col-span-3 flex justify-center">
-									<Button onClick={() => onReplaceCardsBottomDeck()}>Valider</Button>
-								</div>
+								<Button className="col-span-3" onClick={() => onReplaceCardsBottomDeck()}>
+									Valider
+								</Button>
 							</CardUi>
 						)}
 					</Droppable>

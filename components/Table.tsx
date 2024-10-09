@@ -1,5 +1,6 @@
 'use client';
 
+import CardComponent from '@/components/CardComponent';
 import { Card as CardUi } from '@/components/ui/card';
 import { Card } from '@/models/Card';
 import { Player } from '@/models/Player';
@@ -45,25 +46,25 @@ const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard
 		<CardUi className="relative flex min-h-64 w-5/6 flex-row items-center justify-between px-8 py-3 md:w-2/3 lg:w-2/5">
 			<div>
 				{playedCards.map((card, i) => (
-					<div
+					<CardComponent
 						key={`${card.label}-${i}`}
-						className={`absolute h-20 w-20 rounded-md border border-white bg-primary p-1 text-center text-xs font-medium text-white shadow-lg`}
+						className={`absolute border border-white p-1`}
 						style={getPlayedCardPosition(i)}
 					>
 						{card.label}
-					</div>
+					</CardComponent>
 				))}
 			</div>
 
 			{/* Deck  */}
 			<div className="flex flex-col items-center">
-				<div
-					className={`h-20 w-12 rounded-md bg-primary ${!isDeckEnabled() ? 'cursor-not-allowed opacity-50' : 'animate-pulse cursor-pointer'}`}
+				<CardComponent
+					className={`${!isDeckEnabled() ? 'cursor-not-allowed opacity-50' : 'animate-bounce-shake cursor-pointer'}`}
 					onClick={() => {
 						if (!isDeckEnabled()) return;
 						onDrawCard();
 					}}
-				></div>
+				></CardComponent>
 				<p className="text-sm">
 					{deck.length} carte{deck.length > 1 && 's'}
 				</p>

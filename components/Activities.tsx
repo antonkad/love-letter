@@ -22,10 +22,7 @@ const Activities = ({ activities }: Props) => {
 			<CardHeader>
 				<CardTitle>Activité</CardTitle>
 			</CardHeader>
-			<CardContent
-				ref={activitiesContentRef}
-				className="h-[200px] overflow-auto scroll-smooth pb-0"
-			>
+			<CardContent ref={activitiesContentRef} className="h-[200px] overflow-auto scroll-smooth">
 				<div className="flex flex-col gap-2">
 					{activities.map((act) => (
 						<p key={act} className="typing-text">

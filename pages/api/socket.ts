@@ -92,10 +92,16 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			socket.on('pickCardFromDeck', (roomId: string, playerId: string) => {
 				const session = getSession(roomId);
 				if (session) {
-					const newCard = session.deck.shift() as Card;
-					// Assigner la nouvelle carte au joueur
 					const player = getPlayer(session, playerId);
 					if (!player) return;
+
+					//Retirer la protection du tour d'avant
+					if (player.isProtected) {
+						player.isProtected = false;
+					}
+
+					// Assigner la nouvelle carte au joueur
+					const newCard = session.deck.shift() as Card;
 					player.cards = [...player.cards, newCard];
 					io.to(roomId).emit('cardhasBeenPickFromDeck', { player, shuffledDeck: session.deck });
 				}
@@ -120,11 +126,6 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
-
-						//Retirer la protection du tour d'avant
-						if (player.isProtected) {
-							player.isProtected = false;
-						}
 
 						switch (data.card.label) {
 							case CardLabel.ESPIONNE:
@@ -182,11 +183,6 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 						//Ajouter la carte jouée à la liste des cartes jouées
 						session.playedCards.push(data.card);
-
-						//Retirer la protection du tour d'avant
-						if (player.isProtected) {
-							player.isProtected = false;
-						}
 
 						// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
 						if (!data.targetedPlayer) {

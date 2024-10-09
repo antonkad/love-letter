@@ -88,7 +88,7 @@
 	}
 }
 
-@keyframes typing {
+/* @keyframes typing {
 	from {
 		width: 0;
 	}
@@ -98,10 +98,10 @@
 }
 
 .typing-text {
-	overflow: hidden; /* Assure que le texte est masqué à la base */
-	white-space: nowrap; /* Évite les sauts de ligne automatiques */
-	border-right: none; /* Pas de curseur */
+	overflow: hidden;
+	white-space: nowrap;
+	border-right: none; 
 	display: inline-block;
 	width: 0;
-	animation: typing 2s steps(40, end) forwards; /* Animation sur 4s */
-}
+	animation: typing 2s steps(40, end) forwards; 
+} */

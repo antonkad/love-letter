@@ -18,16 +18,14 @@ const Activities = ({ activities }: Props) => {
 	}, [activities]);
 
 	return (
-		<CardUi className={'w-[380px] rounded-sm'}>
+		<CardUi className={'w-5/6 rounded-sm'}>
 			<CardHeader>
 				<CardTitle>Activité</CardTitle>
 			</CardHeader>
 			<CardContent ref={activitiesContentRef} className="h-[160px] overflow-auto scroll-smooth">
 				<div className="flex flex-col gap-2">
 					{activities.map((act) => (
-						<p key={act} className="typing-text">
-							{act}
-						</p>
+						<p key={act}>{act}</p>
 					))}
 				</div>
 			</CardContent>

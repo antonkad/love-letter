@@ -6,15 +6,22 @@ import Activities from '@/components/Activities';
 import Badge from '@/components/Badge';
 import CardComponent from '@/components/CardComponent';
 import PlayCard from '@/components/PlayCard';
+import Rules from '@/components/Rules';
 import Table from '@/components/Table';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getSocket } from '@/lib/socket';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
+import { Scale } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Tooltip } from 'react-tooltip';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
+	const [openRules, setOpenRules] = useState<boolean>(false);
+
 	const [room, setRoom] = useState<Room>();
 	const [playedCards, setPlayedCards] = useState<Card[]>([]);
 	const [players, setPlayers] = useState<Player[]>([]);
@@ -306,6 +313,24 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			{error && <p> {error} </p>}
 			{!error && (
 				<>
+					<div className="flex justify-between">
+						<Button
+							variant="default"
+							className="rounded-full"
+							onClick={() => setOpenRules(!openRules)}
+							data-tooltip-id="rules-tooltip"
+							data-tooltip-content={'Règles du jeu'}
+						>
+							<Scale size={20} />
+						</Button>
+						{currentPlayerId && (
+							<h3 className="text-xl font-bold">
+								C'est au tour de {getPlayer(currentPlayerId as string)?.name}{' '}
+							</h3>
+						)}
+						<div></div>
+					</div>
+
 					{socket?.id && (
 						<div className="flex flex-col items-center justify-center gap-4">
 							<Players
@@ -369,6 +394,15 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					)}
 				</>
 			)}
+			<Dialog open={openRules} onOpenChange={(open) => setOpenRules(open)}>
+				<DialogContent className="max-h-[80vh] overflow-y-auto">
+					<DialogHeader>
+						<DialogTitle>Règles du jeu</DialogTitle>
+					</DialogHeader>
+					<Rules />
+				</DialogContent>
+			</Dialog>
+			<Tooltip id="rules-tooltip" />
 		</>
 	);
 };

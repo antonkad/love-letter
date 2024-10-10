@@ -7,4 +7,5 @@ export interface Player {
 	isProtected?: boolean;
 	hasSpy?: boolean;
 	isDead?: boolean;
+	points: number;
 }

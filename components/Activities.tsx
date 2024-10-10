@@ -20,7 +20,7 @@ const Activities = ({ activities }: Props) => {
 	return (
 		<CardUi className={'w-5/6 rounded-xl md:w-2/3 lg:w-2/5'}>
 			<CardHeader>
-				<CardTitle>Activité</CardTitle>
+				<CardTitle>Activités</CardTitle>
 			</CardHeader>
 			<CardContent ref={activitiesContentRef} className="h-[160px] overflow-auto scroll-smooth">
 				<div className="flex flex-col gap-2">

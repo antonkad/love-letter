@@ -47,7 +47,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						roomId: data.roomId,
 						hostId: socket.id,
 						roomName: data.roomName,
-						players: [{ id: socket.id, name: data.username, cards: [] }],
+						players: [{ id: socket.id, name: data.username, cards: [], points: 0 }],
 						deck: [],
 						playedCards: []
 					});
@@ -60,7 +60,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				const session = getSession(roomId);
 				if (session) {
 					if (playerName) {
-						session.players.push({ id: socket.id, name: playerName, cards: [] });
+						session.players.push({ id: socket.id, name: playerName, cards: [], points: 0 });
 						console.log(`${playerName} joined session: ${roomId}`);
 					}
 					socket.join(roomId);
@@ -272,6 +272,30 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						lastCardAction: data.card,
 						deck: session.deck
 					});
+				}
+			});
+
+			socket.on('replay', (data: { roomId: string; players: Player[] }) => {
+				const session = getSession(data.roomId);
+				if (session) {
+					// Mélanger le jeu de cartes et retirer une carte mystère
+					const shuffledDeck = shuffleDeck([...deck]);
+					const mysteryCard = shuffledDeck.pop() as Card;
+					console.log('mystery card', mysteryCard);
+
+					// Distribuer les cartes aux joueurs et reset certain attributs et mettre à jour les points
+					session.players.forEach((player) => {
+						player.cards = [shuffledDeck.shift() as Card];
+						player.isDead = false;
+						player.hasSpy = false;
+						player.isProtected = false;
+						player.points += data.players.find((p) => p.id === player.id)?.points || 0;
+					});
+					session.deck = shuffledDeck;
+					session.mysteryCard = mysteryCard;
+					session.playedCards = [];
+
+					io.to(data.roomId).emit('roomUpdated', sessions);
 				}
 			});
 

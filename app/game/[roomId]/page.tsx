@@ -28,6 +28,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	const [currentPlayerId, setCurrentPlayerId] = useState<string>();
 	const [actionPlay, setActionPlay] = useState<ActionPlay | undefined>();
 	const [winners, setWinners] = useState<string>();
+	const lastWinnerRef = useRef<Player>();
+
 	const [displayRoleByPresteAction, setDisplayRoleByPresteAction] = useState<{
 		targetedPlayer: string;
 		value: string;
@@ -48,16 +50,25 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		// initialisation de la partie
 		socket.on('roomUpdated', (rooms: Room[]) => {
-			const room = rooms.find((room) => room.roomId === params.roomId);
-			if (!room) {
+			const r = rooms.find((room) => room.roomId === params.roomId);
+
+			if (!r) {
 				setError("La session n'existe pas");
-			} else if (!room.gameStarted) {
+			} else if (!r.gameStarted) {
 				setError("La session n'est pas encore commencée");
 			} else {
-				setRoom(room);
-				setPlayers(room.players);
-				setCurrentPlayerId(room.players[0].id);
-				setDeck(room.deck);
+				if (!room) {
+					setRoom(r);
+				}
+				setPlayers(r.players);
+				setCurrentPlayerId(lastWinnerRef?.current ? lastWinnerRef.current.id : r.players[0].id);
+				setDeck(r.deck);
+				deckRef.current = r.deck;
+				setActivities([]);
+				setWinners(undefined);
+				setPlayedCards([]);
+				activitiesRef.current = [];
+				lastWinnerRef.current = undefined;
 			}
 		});
 
@@ -208,55 +219,82 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 	const isGameFinished = (players: Player[]) => {
 		if (players.length === 1) {
-			let points = 1;
-			if (players[0].hasSpy) {
-				points = 2;
-			}
-			setWinners(
-				`Le gagnant est ${players[0].name} avec ${points} point${points > 1 ? 's' : ''} (${players[0].cards[0].label})`
-			);
+			handleSinglePlayerWin(players[0]);
 			return true;
 		} else if (deckRef.current.length === 0) {
 			const playerWithHighestCard = players.reduce((acc, p) =>
 				acc.cards[0].value > p.cards[0].value ? acc : p
 			);
-			// Vérifier si un autre joueur a la même carte
+
 			const playersWithSameCard = players.filter(
 				(p) => p.cards[0].value === playerWithHighestCard.cards[0].value
 			);
+
 			if (playersWithSameCard.length > 1) {
-				// Il y a égalité
-				const spy = playersWithSameCard.filter((p) => p.hasSpy);
-				let winnerBySpy = '';
-
-				if (spy.length === 1) {
-					winnerBySpy = `${spy[0].name} gagne 1 point en plus avec l'espionne. `;
-				}
-				setWinners(
-					`Il y a égalité entre ${playersWithSameCard.map((p) => p.name).join(' et ')} avec 1 point chacun. ${winnerBySpy}`
-				);
+				handleEqualPlayers(playersWithSameCard);
 			} else {
-				let points = 1;
-				let winnerBySpy = '';
-				const playersWithSpy = players.filter((p) => p.hasSpy);
-
-				// Si le joueur avec la carte la plus haute est le seul avec une espionne, il a 2 points
-				if (playerWithHighestCard.hasSpy && playersWithSpy.length === 1) {
-					points = 2;
-				}
-
-				// Si il reste un seul joueur avec une espionne, il gagne
-				else if (playersWithSpy.length === 1) {
-					winnerBySpy = `${playersWithSpy[0].name} gagne 1 point avec l'espionne.`;
-				}
-				setWinners(
-					`Le gagnant est ${playerWithHighestCard.name} avec ${points} point${points > 1 ? 's' : ''} (${playerWithHighestCard.cards[0].label}). ${winnerBySpy}`
-				);
+				handleHighestCardWin(playerWithHighestCard, players);
 			}
-
 			return true;
 		}
 		return false;
+	};
+
+	const handleSinglePlayerWin = (winner: Player) => {
+		const points = winner.hasSpy ? 2 : 1;
+		winner.points += points;
+		lastWinnerRef.current = winner;
+		setPlayers((players) => updatePlayers(players, winner));
+		setWinners(
+			`Le gagnant est ${winner.name} avec ${points} point${points > 1 ? 's' : ''} (${winner.cards[0].label})`
+		);
+	};
+
+	const handleHighestCardWin = (playerWithHighestCard: Player, players: Player[]) => {
+		playerWithHighestCard.points += 1;
+
+		const playersWithSpy = players.filter((p) => p.hasSpy);
+		let winnerBySpy = '';
+
+		if (playerWithHighestCard.hasSpy && playersWithSpy.length === 1) {
+			winnerBySpy = `${playerWithHighestCard.name} gagne 2 points avec l'espionne.`;
+			playerWithHighestCard.points += 1;
+		} else if (playersWithSpy.length === 1) {
+			winnerBySpy = `${playersWithSpy[0].name} gagne 1 point avec l'espionne.`;
+			playersWithSpy[0].points += 1;
+			setPlayers((players) => updatePlayers(players, playersWithSpy[0]));
+		}
+
+		setPlayers((players) => updatePlayers(players, playerWithHighestCard));
+
+		lastWinnerRef.current = playerWithHighestCard;
+
+		setWinners(
+			`Le gagnant est ${playerWithHighestCard.name} avec ${playerWithHighestCard.points} point${playerWithHighestCard.points > 1 ? 's' : ''} (${playerWithHighestCard.cards[0].label}). ${winnerBySpy}`
+		);
+	};
+
+	const handleEqualPlayers = (playersWithSameCard: Player[]) => {
+		const spyPlayers = playersWithSameCard.filter((p) => p.hasSpy);
+		let winnerBySpy = '';
+		let spyPlayer: Player | undefined;
+
+		if (spyPlayers.length === 1) {
+			winnerBySpy = `${spyPlayers[0].name} gagne 1 point en plus avec l'espionne.`;
+			spyPlayer = spyPlayers[0];
+		}
+
+		playersWithSameCard.forEach((player) => {
+			const points = player.id === spyPlayer?.id ? 2 : 1;
+			player.points += points;
+			setPlayers((players) => updatePlayers(players, player));
+		});
+
+		lastWinnerRef.current = spyPlayer || playersWithSameCard[0];
+
+		setWinners(
+			`Il y a égalité entre ${playersWithSameCard.map((p) => p.name).join(' et ')} avec 1 point chacun. ${winnerBySpy}`
+		);
 	};
 
 	const pickCard = () => {
@@ -308,6 +346,15 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		return players.find((p) => p.id === id);
 	};
 
+	const replay = () => {
+		if (winners) {
+			socket.emit('replay', {
+				roomId: (room as Room).roomId,
+				players
+			});
+		}
+	};
+
 	return (
 		<>
 			{error && <p> {error} </p>}
@@ -323,12 +370,20 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						>
 							<Scale size={20} />
 						</Button>
-						{currentPlayerId && (
+						{currentPlayerId && !winners && (
 							<h3 className="text-xl font-bold">
 								C'est au tour de {getPlayer(currentPlayerId as string)?.name}{' '}
 							</h3>
 						)}
-						<div></div>
+
+						<Button
+							variant="default"
+							className="rounded-full"
+							disabled={!winners}
+							onClick={() => replay()}
+						>
+							Rejouer
+						</Button>
 					</div>
 
 					{socket?.id && (
@@ -374,7 +429,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 											{socket.id === player.id && (
 												<div className="flex flex-col gap-1 text-center">
 													<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
-														{getPlayer(player.id)?.name}
+														{getPlayer(player.id)?.name} ({player.points})
 													</p>
 													<CardComponent className="flex flex-col items-center gap-1">
 														{player.cards[0].label}

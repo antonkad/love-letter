@@ -3,6 +3,7 @@ import Players from '@/components/Players';
 import React from 'react';
 
 import Activities from '@/components/Activities';
+import Badge from '@/components/Badge';
 import CardComponent from '@/components/CardComponent';
 import PlayCard from '@/components/PlayCard';
 import Table from '@/components/Table';
@@ -350,7 +351,11 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 													<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
 														{getPlayer(player.id)?.name}
 													</p>
-													<CardComponent>{player.cards[0].label}</CardComponent>
+													<CardComponent className="flex flex-col items-center gap-1">
+														{player.cards[0].label}
+														{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}
+														{player.isProtected && <Badge type={CardLabel.SERVANTE} />}
+													</CardComponent>
 												</div>
 											)}
 										</React.Fragment>

@@ -24,8 +24,8 @@ const Activities = ({ activities }: Props) => {
 			</CardHeader>
 			<CardContent ref={activitiesContentRef} className="h-[160px] overflow-auto scroll-smooth">
 				<div className="flex flex-col gap-2">
-					{activities.map((act) => (
-						<p key={act}>{act}</p>
+					{activities.map((act, i) => (
+						<p key={`${act}-${i}`}>{act}</p>
 					))}
 				</div>
 			</CardContent>

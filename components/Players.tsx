@@ -1,6 +1,8 @@
 'use client';
 
+import { CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
+import Badge from './Badge';
 import CardComponent from './CardComponent';
 
 interface Props {
@@ -15,7 +17,10 @@ const Players = ({ players, currentPlayerId }: Props) => {
 				<div key={player.id} className="flex flex-col flex-wrap items-center gap-1">
 					<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>{player.name}</p>
 					{/* carte de dos  */}
-					<CardComponent></CardComponent>
+					<CardComponent className="flex flex-col items-center justify-center gap-1">
+						{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}
+						{player.isProtected && <Badge type={CardLabel.SERVANTE} />}
+					</CardComponent>
 				</div>
 			))}
 		</div>

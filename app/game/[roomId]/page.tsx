@@ -395,7 +395,10 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				</>
 			)}
 			<Dialog open={openRules} onOpenChange={(open) => setOpenRules(open)}>
-				<DialogContent className="max-h-[80vh] overflow-y-auto">
+				<DialogContent
+					onOpenAutoFocus={(e) => e.preventDefault()}
+					className="bg-parchment max-h-[80vh] overflow-y-auto bg-cover bg-no-repeat"
+				>
 					<DialogHeader>
 						<DialogTitle>Règles du jeu</DialogTitle>
 					</DialogHeader>

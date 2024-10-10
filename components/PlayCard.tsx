@@ -30,6 +30,7 @@ import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { useEffect, useState } from 'react';
 import { DragDropContext, Draggable, Droppable, DropResult } from 'react-beautiful-dnd';
+import PlayerNameAndPoint from './PlayerNameAndPoint';
 import { Progress } from './ui/progress';
 
 interface Props {
@@ -284,9 +285,7 @@ const PlayCard = ({
 			return (
 				// Affichage des cartes du joueur pour qu'il puisse choisir laquelle jouer
 				<div className="flex flex-col gap-1 text-center">
-					<p className={`${currentPlayerId === socketId ? 'font-bold' : ''}`}>
-						{getPlayer(currentPlayerId)?.name}
-					</p>
+					<PlayerNameAndPoint player={getPlayer(currentPlayerId)} currentPlayerId={socketId} />
 					<div className="flex gap-2">
 						{getPlayer(currentPlayerId)?.cards.map((card, i) => (
 							<div key={`${card.value}-${i}`}>

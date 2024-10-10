@@ -6,6 +6,7 @@ import Activities from '@/components/Activities';
 import Badge from '@/components/Badge';
 import CardComponent from '@/components/CardComponent';
 import PlayCard from '@/components/PlayCard';
+import PlayerNameAndPoint from '@/components/PlayerNameAndPoint';
 import Rules from '@/components/Rules';
 import Table from '@/components/Table';
 import { Button } from '@/components/ui/button';
@@ -428,9 +429,11 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 										<React.Fragment key={player.id}>
 											{socket.id === player.id && (
 												<div className="flex flex-col gap-1 text-center">
-													<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
-														{getPlayer(player.id)?.name} ({player.points})
-													</p>
+													<PlayerNameAndPoint
+														player={getPlayer(player.id)}
+														currentPlayerId={currentPlayerId}
+													/>
+
 													<CardComponent className="flex flex-col items-center gap-1">
 														{player.cards[0].label}
 														{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}

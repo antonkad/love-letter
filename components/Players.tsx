@@ -4,6 +4,7 @@ import { CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import Badge from './Badge';
 import CardComponent from './CardComponent';
+import PlayerNameAndPoint from './PlayerNameAndPoint';
 
 interface Props {
 	players: Player[];
@@ -15,9 +16,7 @@ const Players = ({ players, currentPlayerId }: Props) => {
 		<div className="flex w-full items-center justify-center gap-12">
 			{players.map((player) => (
 				<div key={player.id} className="flex flex-col flex-wrap items-center gap-1">
-					<p className={`${currentPlayerId === player.id ? 'font-bold' : ''}`}>
-						{player.name} ({player.points})
-					</p>
+					<PlayerNameAndPoint player={player} currentPlayerId={currentPlayerId} />
 					{/* carte de dos  */}
 					<CardComponent className="flex flex-col items-center justify-center gap-1">
 						{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}

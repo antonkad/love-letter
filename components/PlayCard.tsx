@@ -11,6 +11,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card as CardUi } from '@/components/ui/card';
 import {
+	Dialog,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle
+} from '@/components/ui/dialog';
+import {
 	Select,
 	SelectContent,
 	SelectItem,
@@ -36,7 +43,7 @@ interface Props {
 	players: Player[];
 	socketId: string;
 	actionPlay: ActionPlay | undefined;
-	setActionPlay: (action: ActionPlay) => void;
+	setActionPlay: (action: ActionPlay | undefined) => void;
 	onReplaceCardsBottomDeck: () => void;
 	onPlayCard: () => void;
 	onChooseCardToPlay: (card: Card) => void;
@@ -142,6 +149,13 @@ const PlayCard = ({
 		onUpdatePlayer(player);
 	};
 
+	const handleOpenDialogChange = (open: boolean) => {
+		// Gérer la fermeture du dialogue ici
+		if (!open) {
+			setActionPlay(undefined);
+		}
+	};
+
 	const renderAction = () => {
 		if (displayRoleByPresteAction) {
 			// Affichage du rôle de la cible du prêtre
@@ -214,61 +228,78 @@ const PlayCard = ({
 							</Droppable>
 						</DragDropContext>
 					) : (
-						<div className="flex items-center gap-2">
-							{actionPlay.targetPlayer && (
-								<div className="flex items-center gap-2">
-									<p>Jouer {actionPlay?.card.label} sur : </p>
-									<Select onValueChange={changeTargetPlayerValue}>
-										<SelectTrigger className="w-[180px]">
-											<SelectValue placeholder="Choisir un joueur" />
-										</SelectTrigger>
-										<SelectContent>
-											{getPlayersWhoCanBeTargeted().map((player) => (
-												<SelectItem key={player.id} value={player.id} disabled={player.isProtected}>
-													{player.name}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</div>
-							)}
+						<Dialog open={true} onOpenChange={handleOpenDialogChange}>
+							<DialogContent>
+								<DialogHeader>
+									<DialogTitle>Action {actionPlay.card.label}</DialogTitle>
+								</DialogHeader>
+								<div className="flex flex-col items-center gap-2">
+									{actionPlay.targetPlayer && (
+										<div className="flex items-center gap-2">
+											<Select onValueChange={changeTargetPlayerValue}>
+												<SelectTrigger className="w-[180px]">
+													<SelectValue placeholder="Choisir un joueur" />
+												</SelectTrigger>
+												<SelectContent>
+													{getPlayersWhoCanBeTargeted().map((player) => (
+														<SelectItem
+															key={player.id}
+															value={player.id}
+															disabled={player.isProtected}
+														>
+															{player.name}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										</div>
+									)}
 
-							{actionPlay.card.label === CardLabel.GARDE && (
-								<Select onValueChange={changeGuessGuardValue}>
-									<SelectTrigger className="w-[180px]">
-										<SelectValue placeholder="Choisir un rôle" />
-									</SelectTrigger>
-									<SelectContent>
-										{guardGuessList.map((card) => (
-											<SelectItem key={card.value} value={card.label}>
-												{card.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							)}
-							<Button disabled={cantValidateAction()} onClick={() => onPlayCard()}>
-								Valider
-							</Button>
-						</div>
+									{actionPlay.card.label === CardLabel.GARDE && (
+										<Select onValueChange={changeGuessGuardValue}>
+											<SelectTrigger className="w-[180px]">
+												<SelectValue placeholder="Choisir un rôle" />
+											</SelectTrigger>
+											<SelectContent>
+												{guardGuessList.map((card) => (
+													<SelectItem key={card.value} value={card.label}>
+														{card.label}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</div>
+								<DialogFooter>
+									<Button disabled={cantValidateAction()} onClick={() => onPlayCard()}>
+										Valider
+									</Button>
+								</DialogFooter>
+							</DialogContent>
+						</Dialog>
 					)}
 				</>
 			);
 		} else {
 			return (
 				// Affichage des cartes du joueur pour qu'il puisse choisir laquelle jouer
-				<div className="flex gap-2">
-					{getPlayer(currentPlayerId)?.cards.map((card, i) => (
-						<div key={`${card.value}-${i}`}>
-							<CardComponent
-								className="cursor-pointer"
-								disabled={isCardNotPlayable(card)}
-								onClick={() => onChooseCardToPlay(card)}
-							>
-								{card.label}
-							</CardComponent>
-						</div>
-					))}
+				<div className="flex flex-col gap-1 text-center">
+					<p className={`${currentPlayerId === socketId ? 'font-bold' : ''}`}>
+						{getPlayer(currentPlayerId)?.name}
+					</p>
+					<div className="flex gap-2">
+						{getPlayer(currentPlayerId)?.cards.map((card, i) => (
+							<div key={`${card.value}-${i}`}>
+								<CardComponent
+									className="cursor-pointer"
+									disabled={isCardNotPlayable(card)}
+									onClick={() => onChooseCardToPlay(card)}
+								>
+									{card.label}
+								</CardComponent>
+							</div>
+						))}
+					</div>
 				</div>
 			);
 		}

@@ -20,7 +20,7 @@ const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard
 		const currentPlayerHasOneCard = currentPlayer?.cards.length === 1;
 		const winnersExist = winners !== undefined;
 
-		return !winnersExist && isCurrentPlayer && currentPlayerHasOneCard;
+		return deck.length > 0 && !winnersExist && isCurrentPlayer && currentPlayerHasOneCard;
 	};
 
 	const getPlayedCardPosition = (i: number) => {

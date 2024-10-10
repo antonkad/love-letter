@@ -57,11 +57,12 @@ const PlayCard = ({
 }: Props) => {
 	const [progress, setProgress] = useState(0);
 
-	const chancelierTitlesForDragAndDrop = [
-		'Garder en main',
-		'Avant dernière carte',
-		'Dernière carte'
-	];
+	const getTitleForChancellor = () => {
+		const baseTitles = ['Garder en main', 'Dernière carte'];
+		return getPlayer(currentPlayerId)?.cards.length === 2
+			? baseTitles
+			: [...baseTitles.slice(0, 1), 'Avant dernière carte', baseTitles[1]];
+	};
 
 	useEffect(() => {
 		if (displayRoleByPresteAction) {
@@ -160,89 +161,98 @@ const PlayCard = ({
 					</AlertDialogContent>
 				</AlertDialog>
 			);
-		} else if (getPlayer(currentPlayerId)?.cards.length === 3) {
-			// Choix entre les trois cartes à l'action du chancelier
-			return (
-				<DragDropContext onDragEnd={onDragEnd}>
-					<Droppable droppableId="droppable" direction="horizontal">
-						{(provided) => (
-							<CardUi
-								className="grid w-fit grid-cols-3 place-items-center gap-x-4 gap-y-2 p-4"
-								ref={provided.innerRef}
-								{...provided.droppableProps}
-							>
-								{chancelierTitlesForDragAndDrop.map((title) => (
-									<p key={title} className="text-sm">
-										{title}
-									</p>
-								))}
-								{getPlayer(currentPlayerId)?.cards.map((card, i) => (
-									<Draggable
-										key={`${card.value}-${i}`}
-										draggableId={`${card.value}-${i}`}
-										index={i}
-									>
-										{(provided, snapshot) => (
-											<CardComponent
-												ref={provided.innerRef}
-												{...provided.draggableProps}
-												{...provided.dragHandleProps}
-												className={`${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
-											>
-												{card.label}
-											</CardComponent>
-										)}
-									</Draggable>
-								))}
-								{provided.placeholder}
-								<Button className="col-span-3" onClick={() => onReplaceCardsBottomDeck()}>
-									Valider
-								</Button>
-							</CardUi>
-						)}
-					</Droppable>
-				</DragDropContext>
-			);
 		} else if (actionPlay) {
-			// Affichage des select pour selectionné action sur un joueur ou un rôle
 			return (
-				<div className="flex items-center gap-2">
-					{actionPlay.targetPlayer && (
+				<>
+					{actionPlay.card.label === CardLabel.CHANCELIER ? (
+						<DragDropContext onDragEnd={onDragEnd}>
+							<Droppable droppableId="droppable" direction="horizontal">
+								{(provided) => (
+									<CardUi
+										className="grid w-fit place-items-center gap-x-4 gap-y-2 p-4"
+										style={{
+											gridTemplateColumns: `repeat(${getPlayer(currentPlayerId)?.cards.length}, minmax(0, 1fr))`
+										}}
+										ref={provided.innerRef}
+										{...provided.droppableProps}
+									>
+										{getTitleForChancellor().map((title) => (
+											<p key={title} className="text-sm">
+												{title}
+											</p>
+										))}
+
+										{getPlayer(currentPlayerId)?.cards.map((card, i) => (
+											<Draggable
+												key={`${card.value}-${i}`}
+												draggableId={`${card.value}-${i}`}
+												index={i}
+											>
+												{(provided, snapshot) => (
+													<CardComponent
+														ref={provided.innerRef}
+														{...provided.draggableProps}
+														{...provided.dragHandleProps}
+														className={`${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
+													>
+														{card.label}
+													</CardComponent>
+												)}
+											</Draggable>
+										))}
+										{provided.placeholder}
+										<Button
+											style={{
+												gridColumn: `span ${getPlayer(currentPlayerId)?.cards.length} / span ${getPlayer(currentPlayerId)?.cards.length}`
+											}}
+											onClick={() => onReplaceCardsBottomDeck()}
+										>
+											Valider
+										</Button>
+									</CardUi>
+								)}
+							</Droppable>
+						</DragDropContext>
+					) : (
 						<div className="flex items-center gap-2">
-							<p>Jouer {actionPlay?.card.label} sur : </p>
-							<Select onValueChange={changeTargetPlayerValue}>
-								<SelectTrigger className="w-[180px]">
-									<SelectValue placeholder="Choisir un joueur" />
-								</SelectTrigger>
-								<SelectContent>
-									{getPlayersWhoCanBeTargeted().map((player) => (
-										<SelectItem key={player.id} value={player.id} disabled={player.isProtected}>
-											{player.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							{actionPlay.targetPlayer && (
+								<div className="flex items-center gap-2">
+									<p>Jouer {actionPlay?.card.label} sur : </p>
+									<Select onValueChange={changeTargetPlayerValue}>
+										<SelectTrigger className="w-[180px]">
+											<SelectValue placeholder="Choisir un joueur" />
+										</SelectTrigger>
+										<SelectContent>
+											{getPlayersWhoCanBeTargeted().map((player) => (
+												<SelectItem key={player.id} value={player.id} disabled={player.isProtected}>
+													{player.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+							)}
+
+							{actionPlay.card.label === CardLabel.GARDE && (
+								<Select onValueChange={changeGuessGuardValue}>
+									<SelectTrigger className="w-[180px]">
+										<SelectValue placeholder="Choisir un rôle" />
+									</SelectTrigger>
+									<SelectContent>
+										{guardGuessList.map((card) => (
+											<SelectItem key={card.value} value={card.label}>
+												{card.label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							)}
+							<Button disabled={cantValidateAction()} onClick={() => onPlayCard()}>
+								Valider
+							</Button>
 						</div>
 					)}
-
-					{actionPlay.card.label === CardLabel.GARDE && (
-						<Select onValueChange={changeGuessGuardValue}>
-							<SelectTrigger className="w-[180px]">
-								<SelectValue placeholder="Choisir un rôle" />
-							</SelectTrigger>
-							<SelectContent>
-								{guardGuessList.map((card) => (
-									<SelectItem key={card.value} value={card.label}>
-										{card.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					)}
-					<Button disabled={cantValidateAction()} onClick={() => onPlayCard()}>
-						Valider
-					</Button>
-				</div>
+				</>
 			);
 		} else {
 			return (

@@ -56,8 +56,8 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		socket.on('cardhasBeenPickFromDeck', (data: { player: Player; shuffledDeck: Card[] }) => {
 			setPlayers((players) => {
 				const updatedPlayers = updatePlayers(players, data.player);
-				const res = updatedPlayers.filter(filterAlivePlayers);
-				return res;
+				const alivePlayers = updatedPlayers.filter(filterAlivePlayers);
+				return alivePlayers;
 			});
 			setDeck(data.shuffledDeck);
 			deckRef.current = data.shuffledDeck;
@@ -74,20 +74,20 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				setPlayedCards([...data.playedCards]);
 				setPlayers((players) => {
 					const updatedPlayers = updatePlayers(players, data.player);
-					const res = updatedPlayers.filter(filterAlivePlayers);
+					const alivePlayers = updatedPlayers.filter(filterAlivePlayers);
 
-					if (data.lastCardAction.label === CardLabel.CHANCELIER && data.deck) {
-						// Mettre à jour le deck suite aux deux cartes remises au dessous grâce au chancelier
-						setDeck(data.deck);
-						deckRef.current = data.deck;
+					if (data.lastCardAction.label === CardLabel.CHANCELIER) {
+						if (data.deck) {
+							// Mettre à jour le deck suite aux deux cartes remises au dessous grâce au chancelier
+							setDeck(data.deck);
+							deckRef.current = data.deck;
+						} else if (deckRef.current.length > 0) {
+							// Le chancelier doit choisir ses cartes
+							return [...alivePlayers];
+						}
 					}
-
-					// Passe au tour suivant sauf si le joueur à 3 cartes === il est en train de jouer le chancelier
-					if (data.player.cards.length !== 3) {
-						passTurnToNextUser(res, data.player.id);
-					}
-
-					return [...res];
+					passTurnToNextUser(alivePlayers, data.player.id);
+					return [...alivePlayers];
 				});
 			}
 		);
@@ -109,7 +109,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					if (data.targetedPlayer) {
 						updatedPlayers = updatePlayers(updatedPlayers, data.targetedPlayer);
 					}
-					const res = updatedPlayers.filter(filterAlivePlayers);
+					const alivePlayers = updatedPlayers.filter(filterAlivePlayers);
 
 					// Le cas du prete, on affiche un retour utilsateur
 					if (data.lastCardAction.label === CardLabel.PRETRE && data.targetedPlayer) {
@@ -120,13 +120,13 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						// Réinitialise la valeur après 5 secondes
 						setTimeout(() => {
 							setDisplayRoleByPresteAction(undefined);
-							passTurnToNextUser(res, data.player.id);
+							passTurnToNextUser(alivePlayers, data.player.id);
 						}, 5000);
 					} else {
-						passTurnToNextUser(res, data.player.id);
+						passTurnToNextUser(alivePlayers, data.player.id);
 					}
 
-					return [...res];
+					return [...alivePlayers];
 				});
 			}
 		);

@@ -18,7 +18,7 @@ const Activities = ({ activities }: Props) => {
 	}, [activities]);
 
 	return (
-		<CardUi className={'w-5/6 rounded-sm'}>
+		<CardUi className={'w-5/6 rounded-xl md:w-2/3 lg:w-2/5'}>
 			<CardHeader>
 				<CardTitle>Activité</CardTitle>
 			</CardHeader>

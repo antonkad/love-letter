@@ -135,12 +135,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 								player.isProtected = true;
 								break;
 							case CardLabel.CHANCELIER:
-								//TODO: gérer si il n'y a + que 1 carte dans deck, prendre la carte mystere
-								//TODO: gérer si il n'y a plus de carte dans le deck, ne rien faire
-								const card1 = session.deck.shift() as Card;
-								const card2 = session.deck.shift() as Card;
-								player.cards = [...player.cards, card1, card2];
-
+								const cardsToDraw = session.deck.splice(0, 2);
+								player.cards = [...player.cards, ...cardsToDraw];
 								break;
 							case CardLabel.PRINCESSE:
 								player.isDead = true;
@@ -264,12 +260,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				const session = getSession(data.roomId);
 				if (session) {
 					const player = getPlayer(session, data.player.id);
-					if (!player || data.player.cards.length !== 3) return;
+					if (!player) return;
 
-					const last = data.player.cards.pop() as Card;
-					const beforeLast = data.player.cards.pop() as Card;
+					const cardsToReturn = data.player.cards.splice(data.player.cards.length === 3 ? -2 : -1);
 					player.cards = data.player.cards;
-					session.deck.push(beforeLast, last);
+					session.deck.push(...cardsToReturn);
 
 					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
 						player,

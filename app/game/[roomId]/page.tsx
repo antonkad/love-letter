@@ -432,17 +432,20 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									{players.map((player) => (
 										<React.Fragment key={player.id}>
 											{socket.id === player.id && (
-												<div className="flex flex-col gap-1 text-center">
-													<PlayerNameAndPoint
-														player={getPlayer(player.id)}
-														currentPlayerId={currentPlayerId}
-													/>
-
-													<CardComponent className="flex flex-col items-center gap-1">
-														{player.cards[0].label}
+												<div className="flex items-end gap-2">
+													<div className="flex flex-col gap-2">
 														{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}
 														{player.isProtected && <Badge type={CardLabel.SERVANTE} />}
-													</CardComponent>
+													</div>
+													<div className="flex flex-col gap-1 text-center">
+														<PlayerNameAndPoint
+															player={getPlayer(player.id)}
+															currentPlayerId={currentPlayerId}
+														/>
+														<CardComponent
+															card={player.cards[0].label as CardLabel}
+														></CardComponent>
+													</div>
 												</div>
 											)}
 										</React.Fragment>

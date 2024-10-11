@@ -16,12 +16,16 @@ const Players = ({ players, currentPlayerId }: Props) => {
 		<div className="flex w-full items-center justify-center gap-12">
 			{players.map((player) => (
 				<div key={player.id} className="flex flex-col flex-wrap items-center gap-1">
-					<PlayerNameAndPoint player={player} currentPlayerId={currentPlayerId} />
-					{/* carte de dos  */}
-					<CardComponent className="flex flex-col items-center justify-center gap-1">
-						{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}
-						{player.isProtected && <Badge type={CardLabel.SERVANTE} />}
-					</CardComponent>
+					<div className="flex items-end gap-2">
+						<div className="flex flex-col gap-2">
+							{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}
+							{player.isProtected && <Badge type={CardLabel.SERVANTE} />}
+						</div>
+						<div className="flex flex-col gap-1 text-center">
+							<PlayerNameAndPoint player={player} currentPlayerId={currentPlayerId} />
+							<CardComponent></CardComponent>
+						</div>
+					</div>
 				</div>
 			))}
 		</div>

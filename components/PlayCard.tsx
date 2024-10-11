@@ -212,9 +212,8 @@ const PlayCard = ({
 														{...provided.draggableProps}
 														{...provided.dragHandleProps}
 														className={`${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
-													>
-														{card.label}
-													</CardComponent>
+														card={card.label as CardLabel}
+													></CardComponent>
 												)}
 											</Draggable>
 										))}
@@ -296,9 +295,8 @@ const PlayCard = ({
 									className="cursor-pointer"
 									disabled={isCardNotPlayable(card)}
 									onClick={() => onChooseCardToPlay(card)}
-								>
-									{card.label}
-								</CardComponent>
+									card={card.label as CardLabel}
+								></CardComponent>
 							</div>
 						))}
 					</div>

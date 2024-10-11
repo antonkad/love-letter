@@ -54,7 +54,7 @@ const CreateOrJoinRoom = () => {
 	};
 
 	return (
-		<div className="flex h-full flex-col items-center justify-center gap-6 sm:flex-row">
+		<div className="flex h-screen flex-col items-center justify-center gap-6 sm:flex-row">
 			<Card className={'h-[250px] w-full max-w-[350px]'}>
 				<CardHeader>
 					<CardTitle>Nouveau jeu</CardTitle>

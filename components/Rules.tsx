@@ -74,7 +74,7 @@ const Rules = () => {
 		}
 	];
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-4 text-black">
 			<h3 className="text-xl font-bold">Objectif du jeu</h3>
 			<p>
 				Le but du jeu est de terminer la manche en ayant en main la carte avec le rang le plus

@@ -1,4 +1,11 @@
-import { pickCard, playCardWithAttack, playCardWithoutAttack, replay, startGame } from '@/lib/game';
+import {
+	pickCard,
+	playCardWithAttack,
+	playCardWithoutAttack,
+	removeCardFromHandAndAddToPlayedCards,
+	replay,
+	startGame
+} from '@/lib/game';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
@@ -127,10 +134,12 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					const player = getPlayer(session, data.playerId);
 					if (!player) throw new Error("Le joueur n'exsite pas");
 
-					const alivePlayers = session.players.filter((p) => !p.isDead);
+					const alivePlayers = session.players.filter((p) => !p.isDead && p.id !== player.id);
 
 					// Si tous les joueurs sont protégés par la servante, on ne peut pas attaquer, il n'y a pas de targetedPlayer
 					if (alivePlayers.every((p) => p.isProtected)) {
+						removeCardFromHandAndAddToPlayedCards(session, player, data.card);
+
 						return io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
 							player: player,
 							targetedPlayer: undefined,

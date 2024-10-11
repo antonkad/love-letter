@@ -334,7 +334,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	const playCard = () => {
 		socket.emit('playCardWithAttack', {
 			card: actionPlay?.card,
-			targetedPlayer: actionPlay?.targetedPlayer,
+			targetedPlayerId: actionPlay?.targetedPlayer?.id,
 			playerId: currentPlayerId,
 			roomId: (room as Room).roomId,
 			guardAttack: actionPlay?.guardGuess

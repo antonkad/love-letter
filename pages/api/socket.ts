@@ -58,55 +58,57 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			// Rejoindre une session
 			socket.on('joinRoom', (roomId: string, playerName?: string) => {
 				const session = getSession(roomId);
-				if (session) {
-					if (playerName) {
-						session.players.push({ id: socket.id, name: playerName, cards: [], points: 0 });
-						console.log(`${playerName} joined session: ${roomId}`);
-					}
-					socket.join(roomId);
-					io.to(roomId).emit('roomUpdated', sessions);
+				if (!session) throw new Error("La session n'existe pas");
+
+				if (playerName) {
+					session.players.push({ id: socket.id, name: playerName, cards: [], points: 0 });
+					console.log(`${playerName} joined session: ${roomId}`);
 				}
+				socket.join(roomId);
+				io.to(roomId).emit('roomUpdated', sessions);
 			});
 
 			socket.on('startGame', (room: Room) => {
 				const session = getSession(room.roomId);
-				if (session) {
-					startGame(session);
-					io.to(room.roomId).emit('roomUpdated', sessions);
-				}
+				if (!session) throw new Error("La session n'existe pas");
+
+				startGame(session);
+				io.to(room.roomId).emit('roomUpdated', sessions);
 			});
 
 			socket.on('pickCardFromDeck', (roomId: string, playerId: string) => {
 				const session = getSession(roomId);
-				if (session) {
-					const player = getPlayer(session, playerId);
-					if (!player) return;
+				if (!session) throw new Error("La session n'existe pas");
+				const player = getPlayer(session, playerId);
+				if (!player) throw new Error("Le joueur n'exsite pas");
+				if (player.isDead) throw new Error('Le joueur est déjà éliminé');
+				if (player.cards.length > 1) throw new Error('Le joueur a déjà pioché');
 
-					const updatedSession = pickCard(session, player);
+				const updatedSession = pickCard(session, player);
 
-					io.to(roomId).emit('cardhasBeenPickFromDeck', {
-						player,
-						shuffledDeck: updatedSession.deck
-					});
-				}
+				io.to(roomId).emit('cardhasBeenPickFromDeck', {
+					player,
+					shuffledDeck: updatedSession.deck
+				});
 			});
 
 			socket.on(
 				'playCardWithoutAttack',
 				(data: { card: Card; playerId: string; roomId: string }) => {
 					const session = getSession(data.roomId);
-					if (session) {
-						const player = getPlayer(session, data.playerId);
-						if (!player) return;
+					if (!session) throw new Error("La session n'existe pas");
 
-						const updatedSession = playCardWithoutAttack(session, player, data.card);
+					const player = getPlayer(session, data.playerId);
+					if (!player) throw new Error("Le joueur n'exsite pas");
+					if (player.isDead) throw new Error('Le joueur est déjà éliminé');
 
-						io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
-							player,
-							playedCards: updatedSession.playedCards,
-							lastCardAction: data.card
-						});
-					}
+					const updatedSession = playCardWithoutAttack(session, player, data.card);
+
+					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
+						player,
+						playedCards: updatedSession.playedCards,
+						lastCardAction: data.card
+					});
 				}
 			);
 
@@ -114,53 +116,76 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				'playCardWithAttack',
 				(data: {
 					card: Card;
-					targetedPlayer?: Player;
+					targetedPlayerId?: string;
 					playerId: string;
 					roomId: string;
 					guardAttack?: CardLabel;
 				}) => {
 					const session = getSession(data.roomId);
-					if (session) {
-						const player = getPlayer(session, data.playerId);
-						if (!player) return;
+					if (!session) throw new Error("La session n'existe pas");
 
-						const res = playCardWithAttack({
-							session,
-							player,
-							card: data.card,
-							targetedPlayer: data.targetedPlayer,
+					const player = getPlayer(session, data.playerId);
+					if (!player) throw new Error("Le joueur n'exsite pas");
+
+					const alivePlayers = session.players.filter((p) => !p.isDead);
+
+					// Si tous les joueurs sont protégés par la servante, on ne peut pas attaquer, il n'y a pas de targetedPlayer
+					if (alivePlayers.every((p) => p.isProtected)) {
+						return io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
+							player: player,
+							targetedPlayer: undefined,
+							playedCards: session.playedCards,
+							lastCardAction: data.card,
 							guardAttack: data.guardAttack
 						});
-						io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', res);
+					} else {
+						if (!data.targetedPlayerId) throw new Error('Il faut choisir un joueur à attaquer');
 					}
+					const targetedPlayer = getPlayer(session, data.targetedPlayerId);
+					if (!targetedPlayer) throw new Error("Le joueur ciblé n'existe pas");
+					if (player.isDead || targetedPlayer.isDead)
+						throw new Error('Un des joueurs est déjà éliminé');
+					if (targetedPlayer.isProtected)
+						throw new Error('Le joueur ciblé est protégé par la Servante');
+					if (data.card.label === CardLabel.GARDE && !data.guardAttack)
+						throw new Error('Il faut choisir un rôle à attaquer');
+
+					const res = playCardWithAttack(
+						session,
+						player,
+						data.card,
+						targetedPlayer,
+						data.guardAttack
+					);
+					io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', res);
 				}
 			);
 
 			socket.on('playChancellorAction', (data: { card: Card; player: Player; roomId: string }) => {
 				const session = getSession(data.roomId);
-				if (session) {
-					const player = getPlayer(session, data.player.id);
-					if (!player) return;
+				if (!session) throw new Error("La session n'existe pas");
 
-					const cardsToReturn = player.cards.splice(player.cards.length === 3 ? -2 : -1);
-					player.cards = player.cards;
-					session.deck.push(...cardsToReturn);
+				const player = getPlayer(session, data.player.id);
+				if (!player) throw new Error("Le joueur n'exsite pas");
 
-					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
-						player,
-						playedCards: session.playedCards,
-						lastCardAction: data.card,
-						deck: session.deck
-					});
-				}
+				const cardsToReturn = data.player.cards.splice(player.cards.length === 3 ? -2 : -1);
+				player.cards = data.player.cards;
+				session.deck.push(...cardsToReturn);
+
+				io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
+					player,
+					playedCards: session.playedCards,
+					lastCardAction: data.card,
+					deck: session.deck
+				});
 			});
 
 			socket.on('replay', (data: { roomId: string; players: Player[] }) => {
 				const session = getSession(data.roomId);
-				if (session) {
-					replay(session, data.players);
-					io.to(data.roomId).emit('roomUpdated', sessions);
-				}
+				if (!session) throw new Error("La session n'existe pas");
+
+				replay(session, data.players);
+				io.to(data.roomId).emit('roomUpdated', sessions);
 			});
 
 			socket.on('disconnect', () => {

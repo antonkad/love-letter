@@ -1,4 +1,3 @@
-import { getPlayer } from '@/lib/utils';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
@@ -63,7 +62,7 @@ export const startGame = (session: Room): Room => {
 };
 
 export const pickCard = (session: Room, player: Player): Room => {
-	//Retirer la protection du tour d'avant
+	// Retirer la protection du tour d'avant
 	if (player.isProtected) {
 		player.isProtected = false;
 	}
@@ -98,91 +97,75 @@ export const playCardWithoutAttack = (session: Room, player: Player, card: Card)
 	return session;
 };
 
-export const playCardWithAttack = (data: {
-	session: Room;
-	player: Player;
-	card: Card;
-	targetedPlayer?: Player;
-	guardAttack?: CardLabel;
-}): {
+export const playCardWithAttack = (
+	session: Room,
+	player: Player,
+	card: Card,
+	targetedPlayer: Player,
+	guardAttack?: CardLabel
+): {
 	player: Player;
 	targetedPlayer: Player | undefined;
 	playedCards: Card[];
 	lastCardAction: Card;
 	guardAttack?: CardLabel;
 } => {
-	removeCardFromHandAndAddToPlayedCards(data.session, data.player, data.card);
+	removeCardFromHandAndAddToPlayedCards(session, player, card);
 
-	// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
-	if (!data.targetedPlayer) {
-		return {
-			player: data.player,
-			targetedPlayer: undefined,
-			playedCards: data.session.playedCards,
-			lastCardAction: data.card,
-			guardAttack: data.guardAttack
-		};
-	}
-
-	const targetedPlayer = getPlayer(data.session, data.targetedPlayer.id);
-	if (!targetedPlayer) throw new Error('Targeted player not found');
-
-	switch (data.card.label) {
+	switch (card.label) {
 		case CardLabel.GARDE:
-			if (targetedPlayer.cards[0].label === data.guardAttack) {
+			if (targetedPlayer.cards[0].label === guardAttack) {
 				targetedPlayer.isDead = true;
-				data.session.playedCards.push(data.player.cards[0]);
+				session.playedCards.push(player.cards[0]);
 			}
 			break;
 
 		case CardLabel.BARON:
-			if (targetedPlayer.cards[0].value > data.player.cards[0].value) {
-				data.player.isDead = true;
-				data.session.playedCards.push(data.player.cards[0]);
-			} else if (targetedPlayer.cards[0].value < data.player.cards[0].value) {
+			if (targetedPlayer.cards[0].value > player.cards[0].value) {
+				player.isDead = true;
+				session.playedCards.push(player.cards[0]);
+			} else if (targetedPlayer.cards[0].value < player.cards[0].value) {
 				targetedPlayer.isDead = true;
-				data.session.playedCards.push(targetedPlayer.cards[0]);
+				session.playedCards.push(targetedPlayer.cards[0]);
 			}
 			break;
 		case CardLabel.PRINCE:
-			if (targetedPlayer.id === data.player.id) {
+			if (targetedPlayer.id === player.id) {
 				// Je me défausse moi même
-				data.session.playedCards.push(data.player.cards[0]);
-				if (data.player.cards[0].label === CardLabel.PRINCESSE) {
-					data.player.isDead = true;
+				session.playedCards.push(player.cards[0]);
+				if (player.cards[0].label === CardLabel.PRINCESSE) {
+					player.isDead = true;
 				} else {
-					data.player.cards =
-						data.session.deck.length > 0
-							? [data.session.deck.shift() as Card]
-							: [data.session.mysteryCard as Card];
+					player.cards =
+						session.deck.length > 0
+							? [session.deck.shift() as Card]
+							: [session.mysteryCard as Card];
 				}
 			} else if (targetedPlayer.cards[0].label === CardLabel.PRINCESSE) {
 				// Je fais défausser un joueur qui a la princesse
 				targetedPlayer.isDead = true;
-				data.session.playedCards.push(targetedPlayer.cards[0]);
+				session.playedCards.push(targetedPlayer.cards[0]);
 			} else {
 				// Je fais défausser un joueur
-				data.session.playedCards.push(targetedPlayer.cards[0]);
+				session.playedCards.push(targetedPlayer.cards[0]);
 				targetedPlayer.cards =
-					data.session.deck.length > 0
-						? [data.session.deck.shift() as Card]
-						: [data.session.mysteryCard as Card];
+					session.deck.length > 0 ? [session.deck.shift() as Card] : [session.mysteryCard as Card];
 			}
 			break;
 		case CardLabel.ROI:
-			const temp = [...data.player.cards];
-			data.player.cards = [...targetedPlayer.cards];
+			const temp = [...player.cards];
+			player.cards = [...targetedPlayer.cards];
 			targetedPlayer.cards = temp;
 			break;
 		default:
 			break;
 	}
 	return {
-		player: data.player,
+		player,
 		targetedPlayer,
-		playedCards: data.session.playedCards,
-		lastCardAction: data.card,
-		guardAttack: data.guardAttack
+		playedCards: session.playedCards,
+		lastCardAction: card,
+		guardAttack: guardAttack
 	};
 };
 

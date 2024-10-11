@@ -10,7 +10,8 @@ const config: Config = {
 	theme: {
 		extend: {
 			backgroundImage: {
-				parchment: "url('/images/parchment.jpg')"
+				parchment: "url('/images/parchment.jpg')",
+				cardLetter: "url('/images/backgroundCard.jpg')"
 			},
 			colors: {
 				background: 'hsl(var(--background))',

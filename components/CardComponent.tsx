@@ -41,7 +41,7 @@ const CardComponent = React.forwardRef<HTMLDivElement, Props>(
 		return (
 			<div
 				className={cn(
-					'h-20 w-16 rounded-md bg-primary p-1 text-center text-xs font-medium text-white shadow-lg',
+					'bg-cardLetter h-20 w-16 rounded-md bg-cover bg-no-repeat p-1 text-center text-xs font-medium text-white shadow-lg',
 					className,
 					disabled ? 'cursor-not-allowed opacity-50' : ''
 				)}

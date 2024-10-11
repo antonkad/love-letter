@@ -37,7 +37,7 @@ const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard
 
 		// Calculer la position `left`
 		const columnIndex = Math.floor(i / nbCardsPerColumn);
-		res.left += columnIndex * 100;
+		res.left += columnIndex * 80;
 
 		return { top: `${res.top}px`, left: `${res.left}px` };
 	};

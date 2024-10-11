@@ -36,6 +36,11 @@
 	.flex-center {
 		@apply flex items-center justify-center;
 	}
+
+	div[role='dialog'],
+	div[role='alertdialog'] {
+		@apply w-[90%] sm:min-w-[300px];
+	}
 }
 
 @layer base {

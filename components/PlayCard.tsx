@@ -162,16 +162,18 @@ const PlayCard = ({
 		if (displayRoleByPresteAction) {
 			// Affichage du rôle de la cible du prêtre
 			return (
-				<AlertDialog open={!!displayRoleByPresteAction}>
+				<AlertDialog open={!!displayRoleByPresteAction.value}>
 					<AlertDialogContent>
 						<AlertDialogHeader>
 							<AlertDialogTitle>Action du prêtre</AlertDialogTitle>
-							<AlertDialogDescription className="flex flex-col gap-6">
-								<p>
-									Le rôle de {displayRoleByPresteAction.targetedPlayer} est{' '}
-									<span className="font-bold">{displayRoleByPresteAction.value}</span>
-								</p>
-								<Progress value={progress}></Progress>
+							<AlertDialogDescription asChild>
+								<div className="flex flex-col gap-6">
+									<p>
+										Le rôle de {displayRoleByPresteAction.targetedPlayer} est{' '}
+										<span className="font-bold">{displayRoleByPresteAction.value}</span>
+									</p>
+									<Progress value={progress}></Progress>
+								</div>
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 					</AlertDialogContent>
@@ -231,11 +233,11 @@ const PlayCard = ({
 						</DragDropContext>
 					) : (
 						<Dialog open={true} onOpenChange={handleOpenDialogChange}>
-							<DialogContent>
+							<DialogContent aria-describedby="action-dialog">
 								<DialogHeader>
 									<DialogTitle>Action {actionPlay.card.label}</DialogTitle>
 								</DialogHeader>
-								<div className="flex flex-col items-center gap-2">
+								<div id="action-dialog" className="flex flex-col items-center gap-2">
 									{actionPlay.targetPlayer && (
 										<div className="flex items-center gap-2">
 											<Select onValueChange={changeTargetPlayerValue}>

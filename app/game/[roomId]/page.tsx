@@ -1,6 +1,7 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 'use client';
 import Players from '@/components/Players';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import Activities from '@/components/Activities';
 import Badge from '@/components/Badge';
@@ -10,14 +11,19 @@ import PlayerNameAndPoint from '@/components/PlayerNameAndPoint';
 import Rules from '@/components/Rules';
 import Table from '@/components/Table';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle
+} from '@/components/ui/dialog';
 import { getSocket } from '@/lib/socket';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
 import { Scale } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import { Tooltip } from 'react-tooltip';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
@@ -371,7 +377,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						</Button>
 						{currentPlayerId && !winners && (
 							<h3 className="text-xl font-bold">
-								C'est au tour de {getPlayer(currentPlayerId as string)?.name}{' '}
+								C&apos;est au tour de {getPlayer(currentPlayerId)?.name}{' '}
 							</h3>
 						)}
 
@@ -453,12 +459,14 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			<Dialog open={openRules} onOpenChange={(open) => setOpenRules(open)}>
 				<DialogContent
 					onOpenAutoFocus={(e) => e.preventDefault()}
-					className="bg-parchment max-h-[80vh] overflow-y-auto bg-cover bg-no-repeat"
+					className="max-h-[80vh] overflow-y-auto bg-parchment bg-cover bg-no-repeat"
 				>
 					<DialogHeader>
 						<DialogTitle>Règles du jeu</DialogTitle>
 					</DialogHeader>
-					<Rules />
+					<DialogDescription>
+						<Rules />
+					</DialogDescription>
 				</DialogContent>
 			</Dialog>
 			<Tooltip id="rules-tooltip" />

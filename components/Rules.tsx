@@ -88,11 +88,11 @@ const Rules = () => {
 				face cachée pour constituer la pioche.
 			</p>
 
-			<h3 className="text-xl font-bold">Déroulement d’une manche</h3>
+			<h3 className="text-xl font-bold">Déroulement d&apos;une manche</h3>
 			<ol className="list-decimal pl-5">
 				<li>
 					<span className="font-bold">Piocher 1 carte :</span> Le premier joueur pioche une carte et
-					l’ajoute à sa main.
+					l&apos;ajoute à sa main.
 				</li>
 
 				<li>
@@ -102,10 +102,12 @@ const Rules = () => {
 				</li>
 				<ul className="list-disc pl-5">
 					<li>
-						Les cartes jouées restent devant chacun des joueurs dans l’ordre où elles ont été
+						Les cartes jouées restent devant chacun des joueurs dans l&apos;ordre où elles ont été
 						jouées.
 					</li>
-					<li>Une fois les effets de la cartes appliqués, c’est au joueur suivant de jouer.</li>
+					<li>
+						Une fois les effets de la cartes appliqués, c&apos;est au joueur suivant de jouer.
+					</li>
 					<li>
 						Si un joueur est éliminé de la manche, il défausse sa main face visible, mais ne pioche
 						pas de nouvelle carte.
@@ -114,20 +116,18 @@ const Rules = () => {
 			</ol>
 
 			<h3 className="text-xl font-bold">Fin de manche et fin de jeu</h3>
-			<p>
-				<ul className="list-disc pl-5">
-					<li>
-						Soit tout le monde est mort sauf vous. Dans ce cas-là, vous marquez un point ou deux si
-						vous avez posé une espionne.
-					</li>
-					<li>
-						Soit il n’y a plus de cartes dans la pioche. Dans ce cas-là, les joueurs en vie montrent
-						leur carte et celui qui a la plus élevée gagne un point. En cas d’égalité, les deux
-						joueurs marquent un point. Si une seule espionne a été posée, et que le joueur l'ayant
-						joué est en vie, il gagne un point.
-					</li>
-				</ul>
-			</p>
+			<ul className="list-disc pl-5">
+				<li>
+					Soit tout le monde est mort sauf vous. Dans ce cas-là, vous marquez un point ou deux si
+					vous avez posé une espionne.
+				</li>
+				<li>
+					Soit il n&apos;y a plus de cartes dans la pioche. Dans ce cas-là, les joueurs en vie
+					montrent leur carte et celui qui a la plus élevée gagne un point. En cas d&apos;égalité,
+					les deux joueurs marquent un point. Si une seule espionne a été posée, et que le joueur
+					l&apos;ayant joué est en vie, il gagne un point.
+				</li>
+			</ul>
 
 			<h3 className="text-xl font-bold">Les cartes et leurs effets</h3>
 

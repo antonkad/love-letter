@@ -26,7 +26,7 @@ const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard
 	const getPlayedCardPosition = (i: number) => {
 		// On affiche 7 cartes par colonne
 		const nbCardsPerColumn = 7;
-		let res = { top: 12, left: 32 };
+		const res = { top: 12, left: 32 };
 
 		// Calculer la position `top`
 		if (i % nbCardsPerColumn === 0) {

@@ -25,3 +25,4 @@ const CardComponent = React.forwardRef<HTMLDivElement, React.HTMLProps<HTMLDivEl
 	}
 );
 export default CardComponent;
+CardComponent.displayName = 'CardComponent';

@@ -1,9 +1,11 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 'use client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import {
 	Dialog,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -94,9 +96,9 @@ const CreateOrJoinRoom = () => {
 											<DialogHeader>
 												<DialogTitle>Nom du joueur</DialogTitle>
 											</DialogHeader>
-											<div>
+											<DialogDescription>
 												<Input ref={userNameJoining} required />
-											</div>
+											</DialogDescription>
 											<DialogFooter>
 												<Button type="submit" onClick={() => joinRoom(room.roomId)}>
 													Rejoindre

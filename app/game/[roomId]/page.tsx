@@ -75,9 +75,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		socket.on('cardhasBeenPickFromDeck', (data: { player: Player; shuffledDeck: Card[] }) => {
 			setPlayers((players) => {
-				const updatedPlayers = updatePlayers(players, data.player);
-				const alivePlayers = updatedPlayers.filter(filterAlivePlayers);
-				return alivePlayers;
+				return updatePlayers(players, data.player);
 			});
 			setDeck(data.shuffledDeck);
 			deckRef.current = data.shuffledDeck;

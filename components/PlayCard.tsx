@@ -24,7 +24,8 @@ import {
 	SelectTrigger,
 	SelectValue
 } from '@/components/ui/select';
-import { guardGuessList, reorder } from '@/lib/utils';
+import { guardGuessList } from '@/lib/game';
+import { reorder } from '@/lib/utils';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';

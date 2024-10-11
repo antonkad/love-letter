@@ -1,4 +1,4 @@
-import { deck, shuffleDeck } from '@/lib/utils';
+import { pickCard, playCardWithAttack, playCardWithoutAttack, replay, startGame } from '@/lib/game';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
 import { Room } from '@/models/Room';
@@ -71,20 +71,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			socket.on('startGame', (room: Room) => {
 				const session = getSession(room.roomId);
 				if (session) {
-					session.gameStarted = true;
-
-					// Mélanger le jeu de cartes et retirer une carte mystère
-					const shuffledDeck = shuffleDeck([...deck]);
-					const mysteryCard = shuffledDeck.pop() as Card;
-					console.log('mystery card', mysteryCard);
-
-					// Distribuer les cartes aux joueurs
-					session.players.forEach((player) => {
-						player.cards = [shuffledDeck.shift() as Card];
-					});
-					session.deck = shuffledDeck;
-					session.mysteryCard = mysteryCard;
-
+					startGame(session);
 					io.to(room.roomId).emit('roomUpdated', sessions);
 				}
 			});
@@ -95,15 +82,12 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					const player = getPlayer(session, playerId);
 					if (!player) return;
 
-					//Retirer la protection du tour d'avant
-					if (player.isProtected) {
-						player.isProtected = false;
-					}
+					const updatedSession = pickCard(session, player);
 
-					// Assigner la nouvelle carte au joueur
-					const newCard = session.deck.shift() as Card;
-					player.cards = [...player.cards, newCard];
-					io.to(roomId).emit('cardhasBeenPickFromDeck', { player, shuffledDeck: session.deck });
+					io.to(roomId).emit('cardhasBeenPickFromDeck', {
+						player,
+						shuffledDeck: updatedSession.deck
+					});
 				}
 			});
 
@@ -115,39 +99,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						const player = getPlayer(session, data.playerId);
 						if (!player) return;
 
-						// Retirer la carte jouée de la main du joueur
-						if (player.cards[0].value === player.cards[1].value) {
-							// if same card, remove one
-							player.cards = [player.cards[0]];
-						} else {
-							// remove the card played
-							player.cards = player.cards.filter((c) => c.value !== data.card.value);
-						}
-
-						//Ajouter la carte jouée à la liste des cartes jouées
-						session.playedCards.push(data.card);
-
-						switch (data.card.label) {
-							case CardLabel.ESPIONNE:
-								player.hasSpy = true;
-								break;
-							case CardLabel.SERVANTE:
-								player.isProtected = true;
-								break;
-							case CardLabel.CHANCELIER:
-								const cardsToDraw = session.deck.splice(0, 2);
-								player.cards = [...player.cards, ...cardsToDraw];
-								break;
-							case CardLabel.PRINCESSE:
-								player.isDead = true;
-								break;
-							default:
-								break;
-						}
+						const updatedSession = playCardWithoutAttack(session, player, data.card);
 
 						io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
 							player,
-							playedCards: session.playedCards,
+							playedCards: updatedSession.playedCards,
 							lastCardAction: data.card
 						});
 					}
@@ -168,90 +124,14 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						const player = getPlayer(session, data.playerId);
 						if (!player) return;
 
-						// Retirer la carte jouée de la main du joueur
-						if (player.cards[0].value === player.cards[1].value) {
-							// if same card, remove one
-							player.cards = [player.cards[0]];
-						} else {
-							// remove the card played
-							player.cards = player.cards.filter((c) => c.value !== data.card.value);
-						}
-
-						//Ajouter la carte jouée à la liste des cartes jouées
-						session.playedCards.push(data.card);
-
-						// Cas spécial où tous les autres joueurs sont protégés par la servante, personne ne peut être ciblé
-						if (!data.targetedPlayer) {
-							io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
-								player,
-								targetedPlayer: undefined,
-								playedCards: session.playedCards,
-								lastCardAction: data.card,
-								guardAttack: data.guardAttack
-							});
-							return;
-						}
-
-						const targetedPlayer = getPlayer(session, data.targetedPlayer.id);
-						if (!targetedPlayer) return;
-
-						switch (data.card.label) {
-							case CardLabel.GARDE:
-								if (targetedPlayer.cards[0].label === data.guardAttack) {
-									targetedPlayer.isDead = true;
-									session.playedCards.push(player.cards[0]);
-								}
-								break;
-
-							case CardLabel.BARON:
-								if (targetedPlayer.cards[0].value > player.cards[0].value) {
-									player.isDead = true;
-									session.playedCards.push(player.cards[0]);
-								} else if (targetedPlayer.cards[0].value < player.cards[0].value) {
-									targetedPlayer.isDead = true;
-									session.playedCards.push(targetedPlayer.cards[0]);
-								}
-								break;
-							case CardLabel.PRINCE:
-								if (targetedPlayer.id === data.playerId) {
-									// Je me défausse moi même
-									session.playedCards.push(player.cards[0]);
-									if (player.cards[0].label === CardLabel.PRINCESSE) {
-										player.isDead = true;
-									} else {
-										player.cards =
-											session.deck.length > 0
-												? [session.deck.shift() as Card]
-												: [session.mysteryCard as Card];
-									}
-								} else if (targetedPlayer.cards[0].label === CardLabel.PRINCESSE) {
-									// Je fais défausser un joueur qui a la princesse
-									targetedPlayer.isDead = true;
-									session.playedCards.push(targetedPlayer.cards[0]);
-								} else {
-									// Je fais défausser un joueur
-									session.playedCards.push(targetedPlayer.cards[0]);
-									targetedPlayer.cards =
-										session.deck.length > 0
-											? [session.deck.shift() as Card]
-											: [session.mysteryCard as Card];
-								}
-								break;
-							case CardLabel.ROI:
-								const temp = [...player.cards];
-								player.cards = [...targetedPlayer.cards];
-								targetedPlayer.cards = temp;
-								break;
-							default:
-								break;
-						}
-						io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', {
+						const res = playCardWithAttack({
+							session,
 							player,
-							targetedPlayer,
-							playedCards: session.playedCards,
-							lastCardAction: data.card,
+							card: data.card,
+							targetedPlayer: data.targetedPlayer,
 							guardAttack: data.guardAttack
 						});
+						io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', res);
 					}
 				}
 			);
@@ -262,8 +142,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					const player = getPlayer(session, data.player.id);
 					if (!player) return;
 
-					const cardsToReturn = data.player.cards.splice(data.player.cards.length === 3 ? -2 : -1);
-					player.cards = data.player.cards;
+					const cardsToReturn = player.cards.splice(player.cards.length === 3 ? -2 : -1);
+					player.cards = player.cards;
 					session.deck.push(...cardsToReturn);
 
 					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
@@ -278,23 +158,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 			socket.on('replay', (data: { roomId: string; players: Player[] }) => {
 				const session = getSession(data.roomId);
 				if (session) {
-					// Mélanger le jeu de cartes et retirer une carte mystère
-					const shuffledDeck = shuffleDeck([...deck]);
-					const mysteryCard = shuffledDeck.pop() as Card;
-					console.log('mystery card', mysteryCard);
-
-					// Distribuer les cartes aux joueurs et reset certain attributs et mettre à jour les points
-					session.players.forEach((player) => {
-						player.cards = [shuffledDeck.shift() as Card];
-						player.isDead = false;
-						player.hasSpy = false;
-						player.isProtected = false;
-						player.points += data.players.find((p) => p.id === player.id)?.points || 0;
-					});
-					session.deck = shuffledDeck;
-					session.mysteryCard = mysteryCard;
-					session.playedCards = [];
-
+					replay(session, data.players);
 					io.to(data.roomId).emit('roomUpdated', sessions);
 				}
 			});

@@ -37,7 +37,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 		const httpServer = res.socket.server as HttpServer;
 		const io = new IOServer(httpServer, {
-			path: '/api/socket'
+			path: '/api/socket',
+			addTrailingSlash: false
 		});
 
 		res.socket.server.io = io;

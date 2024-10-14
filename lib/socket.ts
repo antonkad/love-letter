@@ -5,7 +5,8 @@ let socket: Socket | null = null;
 export const getSocket = () => {
 	if (!socket) {
 		socket = io({
-			path: '/api/socket'
+			path: '/api/socket',
+			addTrailingSlash: false
 		});
 	}
 	return socket;

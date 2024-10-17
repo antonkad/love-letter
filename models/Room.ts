@@ -11,6 +11,7 @@ export interface Room {
 	playedCards: Card[];
 	playerTurn: Player;
 	activities: string[];
+	lastActionPlay?: { playedBy: Player; card: Card };
 	roundWinners?: { players: Player[]; label: string };
 }
 

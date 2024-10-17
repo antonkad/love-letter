@@ -76,7 +76,10 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				activitiesRef.current = r.activities;
 				setWinners(r.roundWinners?.label);
 
-				if (r.activities.at(-1)?.includes(CardLabel.CHANCELIER)) {
+				if (
+					r.lastActionPlay?.card.label === CardLabel.CHANCELIER &&
+					r.lastActionPlay?.playedBy.id === r.playerTurn.id
+				) {
 					const chancellorCard = initialDeck.find((c) => c.label === CardLabel.CHANCELIER) as Card;
 					setActionPlay({ card: chancellorCard, targetPlayer: false });
 				}
@@ -243,7 +246,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	};
 
 	const pickCard = () => {
-		setActionPlay(undefined);
 		socket.emit('pickCardFromDeck', params.roomId, currentPlayerId);
 	};
 

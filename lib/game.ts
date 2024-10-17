@@ -96,6 +96,7 @@ export const playCardWithoutAttack = (session: Room, player: Player, card: Card)
 	}
 
 	session.roundWinners = getWinners(session);
+	session.lastActionPlay = { playedBy: player, card };
 
 	return session;
 };
@@ -165,6 +166,7 @@ export const playCardWithAttack = (
 			break;
 	}
 	session.roundWinners = getWinners(session);
+	session.lastActionPlay = { playedBy: player, card };
 
 	return {
 		player,

@@ -100,7 +100,10 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				winners?: RoundWinner;
 				canPassNextTurn: boolean;
 			}) => {
-				if (data.canPassNextTurn) {
+				if (
+					(data.lastCardAction.label === CardLabel.CHANCELIER && !data.canPassNextTurn) ||
+					(data.lastCardAction.label !== CardLabel.CHANCELIER && data.canPassNextTurn)
+				) {
 					// Mettre à jour les activités sauf lorque que l'on replace les cartes au dessous du deck
 					updateActivities(data);
 				}

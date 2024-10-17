@@ -243,6 +243,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	};
 
 	const pickCard = () => {
+		setActionPlay(undefined);
 		socket.emit('pickCardFromDeck', params.roomId, currentPlayerId);
 	};
 

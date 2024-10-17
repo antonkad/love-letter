@@ -18,24 +18,23 @@ import {
 	DialogHeader,
 	DialogTitle
 } from '@/components/ui/dialog';
+import { deck as initialDeck } from '@/lib/game';
 import { getSocket } from '@/lib/socket';
 import { ActionPlay } from '@/models/ActionPlay';
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
-import { Room } from '@/models/Room';
+import { Room, RoundWinner } from '@/models/Room';
 import { Scale } from 'lucide-react';
 import { Tooltip } from 'react-tooltip';
 
 const Game = ({ params }: { params: { roomId: string } }) => {
 	const [openRules, setOpenRules] = useState<boolean>(false);
 
-	const [room, setRoom] = useState<Room>();
 	const [playedCards, setPlayedCards] = useState<Card[]>([]);
 	const [players, setPlayers] = useState<Player[]>([]);
 	const [currentPlayerId, setCurrentPlayerId] = useState<string>();
 	const [actionPlay, setActionPlay] = useState<ActionPlay | undefined>();
 	const [winners, setWinners] = useState<string>();
-	const lastWinnerRef = useRef<Player>();
 
 	const [displayRoleByPresteAction, setDisplayRoleByPresteAction] = useState<{
 		targetedPlayer: string;
@@ -45,7 +44,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 	const activitiesRef = useRef(activities);
 
 	const [deck, setDeck] = useState<Card[]>([]);
-	const deckRef = useRef(deck);
 
 	const [error, setError] = useState<string | undefined>();
 
@@ -53,10 +51,12 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 	useEffect(() => {
 		// Rejoindre la session
-		socket.emit('joinRoom', params.roomId);
+		const playerId = sessionStorage.getItem('playerId');
+		socket.emit('reconnectPlayer', { roomId: params.roomId, playerId });
 
 		// initialisation de la partie
 		socket.on('roomUpdated', (rooms: Room[]) => {
+			console.log('roomUpdated', rooms);
 			const r = rooms.find((room) => room.roomId === params.roomId);
 
 			if (!r) {
@@ -64,18 +64,22 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			} else if (!r.gameStarted) {
 				setError("La session n'est pas encore commencée");
 			} else {
-				if (!room) {
-					setRoom(r);
+				const pId = r.players.find((p) => p.socketId === socket.id)?.id;
+				if (pId) {
+					sessionStorage.setItem('playerId', pId);
 				}
 				setPlayers(r.players);
-				setCurrentPlayerId(lastWinnerRef?.current ? lastWinnerRef.current.id : r.players[0].id);
+				setCurrentPlayerId(r.playerTurn.id);
 				setDeck(r.deck);
-				deckRef.current = r.deck;
-				setActivities([]);
-				setWinners(undefined);
-				setPlayedCards([]);
-				activitiesRef.current = [];
-				lastWinnerRef.current = undefined;
+				setPlayedCards(r.playedCards);
+				setActivities(r.activities);
+				activitiesRef.current = r.activities;
+				setWinners(r.roundWinners?.label);
+
+				if (r.activities.at(-1)?.includes(CardLabel.CHANCELIER)) {
+					const chancellorCard = initialDeck.find((c) => c.label === CardLabel.CHANCELIER) as Card;
+					setActionPlay({ card: chancellorCard, targetPlayer: false });
+				}
 			}
 		});
 
@@ -84,15 +88,24 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				return updatePlayers(players, data.player);
 			});
 			setDeck(data.shuffledDeck);
-			deckRef.current = data.shuffledDeck;
 		});
 
 		socket.on(
 			'cardWithoutAttackHasBeenPlayed',
-			(data: { player: Player; playedCards: Card[]; lastCardAction: Card; deck?: Card[] }) => {
-				if (!data.deck) {
+			(data: {
+				player: Player;
+				playedCards: Card[];
+				lastCardAction: Card;
+				deck?: Card[];
+				winners?: RoundWinner;
+				canPassNextTurn: boolean;
+			}) => {
+				if (data.canPassNextTurn) {
 					// Mettre à jour les activités sauf lorque que l'on replace les cartes au dessous du deck
 					updateActivities(data);
+				}
+				if (data.deck) {
+					setDeck(data.deck);
 				}
 
 				setPlayedCards([...data.playedCards]);
@@ -100,17 +113,11 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					const updatedPlayers = updatePlayers(players, data.player);
 					const alivePlayers = updatedPlayers.filter(filterAlivePlayers);
 
-					if (data.lastCardAction.label === CardLabel.CHANCELIER) {
-						if (data.deck) {
-							// Mettre à jour le deck suite aux deux cartes remises au dessous grâce au chancelier
-							setDeck(data.deck);
-							deckRef.current = data.deck;
-						} else if (deckRef.current.length > 0) {
-							// Le chancelier doit choisir ses cartes
-							return [...alivePlayers];
-						}
+					if (data.lastCardAction.label === CardLabel.CHANCELIER && !data.canPassNextTurn) {
+						// Le joueur doit choisir ses cartes pour le chancelier
+						return [...alivePlayers];
 					}
-					passTurnToNextUser(alivePlayers, data.player.id);
+					passTurnToNextUser(alivePlayers, data.player.id, data.winners);
 					return [...alivePlayers];
 				});
 			}
@@ -124,6 +131,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 				playedCards: Card[];
 				lastCardAction: Card;
 				guardAttack?: CardLabel;
+				winners?: RoundWinner;
 			}) => {
 				updateActivities(data);
 
@@ -144,10 +152,10 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 						// Réinitialise la valeur après 5 secondes
 						setTimeout(() => {
 							setDisplayRoleByPresteAction(undefined);
-							passTurnToNextUser(alivePlayers, data.player.id);
+							passTurnToNextUser(alivePlayers, data.player.id, data.winners);
 						}, 5000);
 					} else {
-						passTurnToNextUser(alivePlayers, data.player.id);
+						passTurnToNextUser(alivePlayers, data.player.id, data.winners);
 					}
 
 					return [...alivePlayers];
@@ -209,101 +217,30 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			);
 		}
 
+		socket.emit('updateActivities', { roomId: params.roomId, activities: [...act] });
 		setActivities([...act]);
 		activitiesRef.current = act;
 	};
 
-	const passTurnToNextUser = (players: Player[], playerTurnId: string) => {
+	const passTurnToNextUser = (players: Player[], playerTurnId: string, winners?: RoundWinner) => {
 		setActionPlay(undefined);
-		if (isGameFinished(players)) return;
+		if (isGameFinished(winners)) return;
 		const index = players.findIndex((p) => p.id === playerTurnId);
 		const nextPlayer = players[(index + 1) % players.length];
-
+		socket.emit('changePlayerTurn', { roomId: params.roomId, player: nextPlayer });
 		setCurrentPlayerId(nextPlayer.id);
 	};
 
-	const isGameFinished = (players: Player[]) => {
-		if (players.length === 1) {
-			handleSinglePlayerWin(players[0]);
-			return true;
-		} else if (deckRef.current.length === 0) {
-			const playerWithHighestCard = players.reduce((acc, p) =>
-				acc.cards[0].value > p.cards[0].value ? acc : p
-			);
-
-			const playersWithSameCard = players.filter(
-				(p) => p.cards[0].value === playerWithHighestCard.cards[0].value
-			);
-
-			if (playersWithSameCard.length > 1) {
-				handleEqualPlayers(playersWithSameCard);
-			} else {
-				handleHighestCardWin(playerWithHighestCard, players);
-			}
+	const isGameFinished = (winners?: RoundWinner) => {
+		if (winners) {
+			setWinners(winners.label);
 			return true;
 		}
 		return false;
 	};
 
-	const handleSinglePlayerWin = (winner: Player) => {
-		const points = winner.hasSpy ? 2 : 1;
-		winner.points += points;
-		lastWinnerRef.current = winner;
-		setPlayers((players) => updatePlayers(players, winner));
-		setWinners(
-			`Le gagnant est ${winner.name} avec ${points} point${points > 1 ? 's' : ''} (${winner.cards[0].label})`
-		);
-	};
-
-	const handleHighestCardWin = (playerWithHighestCard: Player, players: Player[]) => {
-		playerWithHighestCard.points += 1;
-
-		const playersWithSpy = players.filter((p) => p.hasSpy);
-		let winnerBySpy = '';
-
-		if (playerWithHighestCard.hasSpy && playersWithSpy.length === 1) {
-			winnerBySpy = `${playerWithHighestCard.name} gagne 2 points avec l'espionne.`;
-			playerWithHighestCard.points += 1;
-		} else if (playersWithSpy.length === 1) {
-			winnerBySpy = `${playersWithSpy[0].name} gagne 1 point avec l'espionne.`;
-			playersWithSpy[0].points += 1;
-			setPlayers((players) => updatePlayers(players, playersWithSpy[0]));
-		}
-
-		setPlayers((players) => updatePlayers(players, playerWithHighestCard));
-
-		lastWinnerRef.current = playerWithHighestCard;
-
-		setWinners(
-			`Le gagnant est ${playerWithHighestCard.name} avec ${playerWithHighestCard.points} point${playerWithHighestCard.points > 1 ? 's' : ''} (${playerWithHighestCard.cards[0].label}). ${winnerBySpy}`
-		);
-	};
-
-	const handleEqualPlayers = (playersWithSameCard: Player[]) => {
-		const spyPlayers = playersWithSameCard.filter((p) => p.hasSpy);
-		let winnerBySpy = '';
-		let spyPlayer: Player | undefined;
-
-		if (spyPlayers.length === 1) {
-			winnerBySpy = `${spyPlayers[0].name} gagne 1 point en plus avec l'espionne.`;
-			spyPlayer = spyPlayers[0];
-		}
-
-		playersWithSameCard.forEach((player) => {
-			const points = player.id === spyPlayer?.id ? 2 : 1;
-			player.points += points;
-			setPlayers((players) => updatePlayers(players, player));
-		});
-
-		lastWinnerRef.current = spyPlayer || playersWithSameCard[0];
-
-		setWinners(
-			`Il y a égalité entre ${playersWithSameCard.map((p) => p.name).join(' et ')} avec 1 point chacun. ${winnerBySpy}`
-		);
-	};
-
 	const pickCard = () => {
-		socket.emit('pickCardFromDeck', (room as Room).roomId, currentPlayerId);
+		socket.emit('pickCardFromDeck', params.roomId, currentPlayerId);
 	};
 
 	const chooseCardToPlay = (card: Card) => {
@@ -318,7 +255,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			socket.emit('playCardWithoutAttack', {
 				card,
 				playerId: currentPlayerId,
-				roomId: (room as Room).roomId
+				roomId: params.roomId
 			});
 		} else {
 			setActionPlay({ card, targetPlayer: true });
@@ -333,7 +270,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 		socket.emit('playChancellorAction', {
 			card: actionPlay?.card,
 			player: player,
-			roomId: (room as Room).roomId
+			roomId: params.roomId
 		});
 	};
 
@@ -342,7 +279,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 			card: actionPlay?.card,
 			targetedPlayerId: actionPlay?.targetedPlayer?.id,
 			playerId: currentPlayerId,
-			roomId: (room as Room).roomId,
+			roomId: params.roomId,
 			guardAttack: actionPlay?.guardGuess
 		});
 	};
@@ -353,10 +290,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 	const replay = () => {
 		if (winners) {
-			socket.emit('replay', {
-				roomId: (room as Room).roomId,
-				players
-			});
+			socket.emit('replay', params.roomId);
 		}
 	};
 
@@ -394,7 +328,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 					{socket?.id && (
 						<div className="flex flex-col items-center justify-center gap-4">
 							<Players
-								players={players.filter((p) => p.id !== socket.id)}
+								players={players.filter((p) => p.socketId !== socket.id)}
 								currentPlayerId={currentPlayerId}
 							/>
 
@@ -408,13 +342,13 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 							></Table>
 
 							{/* Current user's turn */}
-							{socket.id === currentPlayerId &&
-							(getPlayer(currentPlayerId)?.cards.length === 2 ||
-								getPlayer(currentPlayerId)?.cards.length === 3 ||
+							{socket.id === getPlayer(currentPlayerId as string)?.socketId &&
+							(getPlayer(currentPlayerId as string)?.cards.length === 2 ||
+								getPlayer(currentPlayerId as string)?.cards.length === 3 ||
 								displayRoleByPresteAction) ? (
 								<PlayCard
 									displayRoleByPresteAction={displayRoleByPresteAction}
-									currentPlayerId={currentPlayerId}
+									currentPlayerId={currentPlayerId as string}
 									players={players}
 									socketId={socket.id}
 									actionPlay={actionPlay}
@@ -431,7 +365,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 									{/* Each player sees his card */}
 									{players.map((player) => (
 										<React.Fragment key={player.id}>
-											{socket.id === player.id && (
+											{socket.id === player.socketId && (
 												<div className="flex items-end gap-2">
 													<div className="flex flex-col gap-2">
 														{player.hasSpy && <Badge type={CardLabel.ESPIONNE} />}

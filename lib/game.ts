@@ -1,6 +1,6 @@
 import { Card, CardLabel } from '@/models/Card';
 import { Player } from '@/models/Player';
-import { Room } from '@/models/Room';
+import { Room, RoundWinner } from '@/models/Room';
 
 export const deck: Card[] = [
 	...Array(2).fill({ value: 0, label: CardLabel.ESPIONNE }),
@@ -94,6 +94,9 @@ export const playCardWithoutAttack = (session: Room, player: Player, card: Card)
 		default:
 			break;
 	}
+
+	session.roundWinners = getWinners(session);
+
 	return session;
 };
 
@@ -109,6 +112,7 @@ export const playCardWithAttack = (
 	playedCards: Card[];
 	lastCardAction: Card;
 	guardAttack?: CardLabel;
+	winners?: RoundWinner;
 } => {
 	removeCardFromHandAndAddToPlayedCards(session, player, card);
 
@@ -160,12 +164,15 @@ export const playCardWithAttack = (
 		default:
 			break;
 	}
+	session.roundWinners = getWinners(session);
+
 	return {
 		player,
 		targetedPlayer,
 		playedCards: session.playedCards,
 		lastCardAction: card,
-		guardAttack: guardAttack
+		guardAttack: guardAttack,
+		winners: session.roundWinners
 	};
 };
 
@@ -187,22 +194,99 @@ export const removeCardFromHandAndAddToPlayedCards = (
 	session.playedCards.push(card);
 };
 
-export const replay = (session: Room, updatedPlayers: Player[]): Room => {
+export const replay = (session: Room): Room => {
 	// Mélanger le jeu de cartes et retirer une carte mystère
 	const shuffledDeck = shuffleDeck([...deck]);
 	const mysteryCard = shuffledDeck.pop() as Card;
 
-	// Distribuer les cartes aux joueurs et reset certain attributs et mettre à jour les points
+	// Distribuer les cartes aux joueurs et reset certain attributs
 	session.players.forEach((player) => {
 		player.cards = [shuffledDeck.shift() as Card];
 		player.isDead = false;
 		player.hasSpy = false;
 		player.isProtected = false;
-		player.points += updatedPlayers.find((p) => p.id === player.id)?.points || 0;
 	});
 	session.deck = shuffledDeck;
 	session.mysteryCard = mysteryCard;
 	session.playedCards = [];
+	session.activities = [];
+	if (session.roundWinners) {
+		session.playerTurn = session.roundWinners.players[0];
+	}
+	session.roundWinners = undefined;
 
 	return session;
+};
+export const getWinners = (session: Room): RoundWinner | undefined => {
+	const alivePlayers = session.players.filter((p) => !p.isDead);
+	if (alivePlayers.length === 1) {
+		return handleSinglePlayerWin(alivePlayers[0]);
+	} else if (session.deck.length === 0 && alivePlayers.every((p) => p.cards.length === 1)) {
+		const playerWithHighestCard = alivePlayers.reduce((acc, p) =>
+			acc.cards[0].value > p.cards[0].value ? acc : p
+		);
+
+		const playersWithSameCard = alivePlayers.filter(
+			(p) => p.cards[0].value === playerWithHighestCard.cards[0].value
+		);
+
+		if (playersWithSameCard.length > 1) {
+			return handleEqualPlayers(playersWithSameCard);
+		} else {
+			return handleHighestCardWin(playerWithHighestCard, session.players);
+		}
+	}
+	return undefined;
+};
+
+const handleSinglePlayerWin = (winner: Player): RoundWinner => {
+	const points = winner.hasSpy ? 2 : 1;
+	winner.points += points;
+
+	const res = `Le gagnant est ${winner.name} avec ${points} point${points > 1 ? 's' : ''} (${winner.cards[0].label})`;
+
+	return { players: [winner], label: res };
+};
+
+const handleHighestCardWin = (playerWithHighestCard: Player, players: Player[]): RoundWinner => {
+	let points = 1;
+
+	const playersWithSpy = players.filter((p) => p.hasSpy);
+	let winnerBySpy = '';
+
+	const winners = [playerWithHighestCard];
+
+	if (playerWithHighestCard.hasSpy && playersWithSpy.length === 1) {
+		winnerBySpy = `${playerWithHighestCard.name} gagne 2 points avec l'espionne.`;
+		points += 1;
+	} else if (playersWithSpy.length === 1) {
+		winnerBySpy = `${playersWithSpy[0].name} gagne 1 point avec l'espionne.`;
+		playersWithSpy[0].points += 1;
+		winners.push(playersWithSpy[0]);
+	}
+	playerWithHighestCard.points += points;
+
+	const res = `Le gagnant est ${playerWithHighestCard.name} avec ${points} point${points > 1 ? 's' : ''} (${playerWithHighestCard.cards[0].label}). ${winnerBySpy}`;
+
+	return { players: winners, label: res };
+};
+
+const handleEqualPlayers = (playersWithSameCard: Player[]): RoundWinner => {
+	const spyPlayers = playersWithSameCard.filter((p) => p.hasSpy);
+	let winnerBySpy = '';
+	let spyPlayer: Player | undefined;
+
+	if (spyPlayers.length === 1) {
+		winnerBySpy = `${spyPlayers[0].name} gagne 1 point en plus avec l'espionne.`;
+		spyPlayer = spyPlayers[0];
+	}
+
+	playersWithSameCard.forEach((player) => {
+		const points = player.id === spyPlayer?.id ? 2 : 1;
+		player.points += points;
+	});
+
+	const res = `Il y a égalité entre ${playersWithSameCard.map((p) => p.name).join(' et ')} avec 1 point chacun. ${winnerBySpy}`;
+
+	return { players: playersWithSameCard, label: res };
 };

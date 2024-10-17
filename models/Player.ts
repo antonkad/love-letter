@@ -1,6 +1,7 @@
 import { Card } from './Card';
 
 export interface Player {
+	socketId: string;
 	id: string;
 	name: string;
 	cards: Card[];
@@ -8,4 +9,5 @@ export interface Player {
 	hasSpy?: boolean;
 	isDead?: boolean;
 	points: number;
+	connected: boolean;
 }

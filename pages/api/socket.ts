@@ -1,4 +1,5 @@
 import {
+	getWinners,
 	pickCard,
 	playCardWithAttack,
 	playCardWithoutAttack,
@@ -37,8 +38,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 
 		const httpServer = res.socket.server as HttpServer;
 		const io = new IOServer(httpServer, {
-			path: '/api/socket',
-			addTrailingSlash: false
+			path: '/api/socket'
 		});
 
 		res.socket.server.io = io;
@@ -51,14 +51,26 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				'createRoom',
 				function (data: { roomId: string; roomName: string; username: string }) {
 					socket.join(data.roomId);
+					const playerId = Math.random().toString(36).substring(2, 13);
+
+					const player = {
+						socketId: socket.id,
+						id: playerId,
+						name: data.username,
+						cards: [],
+						points: 0,
+						connected: true
+					};
 					sessions.push({
 						roomId: data.roomId,
-						hostId: socket.id,
 						roomName: data.roomName,
-						players: [{ id: socket.id, name: data.username, cards: [], points: 0 }],
+						players: [player],
 						deck: [],
-						playedCards: []
+						playedCards: [],
+						playerTurn: player,
+						activities: []
 					});
+					socket.data.roomId = data.roomId;
 					io.emit('roomUpdated', sessions);
 				}
 			);
@@ -69,20 +81,63 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				if (!session) throw new Error("La session n'existe pas");
 
 				if (playerName) {
-					session.players.push({ id: socket.id, name: playerName, cards: [], points: 0 });
+					const playerId = Math.random().toString(36).substring(2, 13);
+
+					session.players.push({
+						socketId: socket.id,
+						id: playerId,
+						name: playerName,
+						cards: [],
+						points: 0,
+						connected: true
+					});
 					console.log(`${playerName} joined session: ${roomId}`);
 				}
 				socket.join(roomId);
+				socket.data.roomId = roomId;
 				io.to(roomId).emit('roomUpdated', sessions);
 			});
+
+			socket.on(
+				'reconnectPlayer',
+				({ roomId, playerId }: { roomId: string; playerId?: string }) => {
+					const session = getSession(roomId);
+					if (!session) throw new Error("La session n'existe pas");
+					const player = session.players.find((p) => p.id === playerId);
+
+					if (playerId && player) {
+						player.socketId = socket.id; // Mise à jour du socketId
+						player.connected = true;
+					}
+					socket.join(roomId);
+					io.to(roomId).emit('roomUpdated', sessions);
+				}
+			);
 
 			socket.on('startGame', (room: Room) => {
 				const session = getSession(room.roomId);
 				if (!session) throw new Error("La session n'existe pas");
 
-				startGame(session);
+				if (!session.gameStarted) {
+					startGame(session);
+				}
 				io.to(room.roomId).emit('roomUpdated', sessions);
 			});
+
+			socket.on('changePlayerTurn', ({ roomId, player }: { roomId: string; player: Player }) => {
+				const session = getSession(roomId);
+				if (!session) throw new Error("La session n'existe pas");
+				session.playerTurn = player;
+			});
+
+			socket.on(
+				'updateActivities',
+				({ roomId, activities }: { roomId: string; activities: string[] }) => {
+					const session = getSession(roomId);
+					if (!session) throw new Error("La session n'existe pas");
+					session.activities = activities;
+				}
+			);
 
 			socket.on('pickCardFromDeck', (roomId: string, playerId: string) => {
 				const session = getSession(roomId);
@@ -115,7 +170,12 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 					io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
 						player,
 						playedCards: updatedSession.playedCards,
-						lastCardAction: data.card
+						lastCardAction: data.card,
+						deck: updatedSession.deck,
+						winners: updatedSession.roundWinners,
+						canPassNextTurn: updatedSession.players
+							.filter((p) => !p.isDead)
+							.every((p) => p.cards.length === 1)
 					});
 				}
 			);
@@ -170,6 +230,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 						targetedPlayer,
 						data.guardAttack
 					);
+
 					io.to(data.roomId).emit('cardWithAttackHasBeenPlayed', res);
 				}
 			);
@@ -185,42 +246,56 @@ export default function handler(req: NextApiRequest, res: NextApiResponseWithSoc
 				player.cards = data.player.cards;
 				session.deck.push(...cardsToReturn);
 
+				session.roundWinners = getWinners(session);
+
 				io.to(data.roomId).emit('cardWithoutAttackHasBeenPlayed', {
 					player,
 					playedCards: session.playedCards,
 					lastCardAction: data.card,
-					deck: session.deck
+					deck: session.deck,
+					winners: session.roundWinners,
+					canPassNextTurn: true
 				});
 			});
 
-			socket.on('replay', (data: { roomId: string; players: Player[] }) => {
-				const session = getSession(data.roomId);
+			socket.on('replay', (roomId: string) => {
+				const session = getSession(roomId);
 				if (!session) throw new Error("La session n'existe pas");
 
-				replay(session, data.players);
-				io.to(data.roomId).emit('roomUpdated', sessions);
+				if (session.roundWinners) {
+					replay(session);
+					io.to(roomId).emit('roomUpdated', sessions);
+				}
 			});
 
 			socket.on('disconnect', () => {
-				console.log('Client disconnected', socket.id, socket.rooms);
+				console.log('Client disconnected', socket.id);
+				const roomId = socket.data.roomId;
 
-				// Planifier une suppression du joueur après un délai
-				// setTimeout(() => {
-				// 	console.log(`Joueur déconnecté définitivement : ${socket.id}`);
-				// 	// Ici, on pourrait retirer le joueur du salon
-				// }, 5000); // Attendre 5 secondes pour voir s'il revient
+				const session = getSession(roomId);
+				if (!session) throw new Error("La session n'existe pas");
 
-				// players.set(socket.id, timeout);
+				// Marquer le joueur comme déconnecté au lieu de le retirer immédiatement
+				const player = session.players.find((p) => p.socketId === socket.id);
+				if (player) {
+					player.connected = false;
+					// Attendre 30 secondes avant de retirer le joueur définitivement
+					setTimeout(() => {
+						if (!player.connected) {
+							// Si le joueur n'est toujours pas reconnecté après 30 secondes, le retirer
+							console.log('delete definitely');
+							session.players = session.players.filter((p) => p.id !== player.id);
 
-				// Supprimer la session si l'hôte quitte
+							// Si la session est vide, la supprimer
+							if (session.players.length === 0) {
+								const index = sessions.findIndex((s) => s.roomId === roomId);
+								if (index !== -1) sessions.splice(index, 1);
+							}
 
-				// sessions = sessions.filter((s) => s.hostId !== socket.id);
-				// Mettre à jour la liste des sessions pour tous les clients
-				// io.emit('sessionsUpdated', sessions);
-				//TODO:
-				//mettre a jour les joueurs de la room si un joueur quitte
-				// players = players.filter(player => player.id !== socket.id);
-				// io.emit("playersUpdated", players);
+							io.to(roomId).emit('roomUpdated', sessions);
+						}
+					}, 10000); // 10 secondes pour permettre au joueur de se reconnecter
+				}
 			});
 		});
 	}

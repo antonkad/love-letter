@@ -40,12 +40,14 @@ const CreateOrJoinRoom = () => {
 			roomName: roomName.current.value,
 			username: userName.current.value
 		});
+		sessionStorage.removeItem('playerId');
 		router.push(`/waiting/${roomId}`);
 	};
 
 	const joinRoom = (roomId: string) => {
 		if (!userNameJoining?.current?.value) return;
 		socket.emit('joinRoom', roomId, userNameJoining?.current?.value);
+		sessionStorage.removeItem('playerId');
 		router.push(`/waiting/${roomId}`);
 	};
 

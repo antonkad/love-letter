@@ -16,7 +16,7 @@ interface Props {
 
 const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard }: Props) => {
 	const isDeckEnabled = () => {
-		const isCurrentPlayer = currentPlayer?.id === socketId;
+		const isCurrentPlayer = currentPlayer?.socketId === socketId;
 		const currentPlayerHasOneCard = currentPlayer?.cards.length === 1;
 		const winnersExist = winners !== undefined;
 

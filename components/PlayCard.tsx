@@ -109,7 +109,7 @@ const PlayCard = ({
 	const getPlayersWhoCanBeTargeted = () => {
 		// Si la carte à jouer n'est pas le Prince, on peut cibler tous les joueurs sauf soi même
 		if (actionPlay?.card.label !== CardLabel.PRINCE) {
-			return players.filter((p) => p.id !== socketId);
+			return players.filter((p) => p.socketId !== socketId);
 		}
 		return players;
 	};

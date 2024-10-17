@@ -6,7 +6,6 @@ export const getSocket = () => {
 	if (!socket) {
 		socket = io({
 			path: '/api/socket'
-			// addTrailingSlash: false
 		});
 	}
 	return socket;

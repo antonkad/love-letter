@@ -382,9 +382,7 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 															player={getPlayer(player.id)}
 															currentPlayerId={currentPlayerId}
 														/>
-														<CardComponent
-															card={player.cards[0].label as CardLabel}
-														></CardComponent>
+														<CardComponent card={player.cards[0]}></CardComponent>
 													</div>
 												</div>
 											)}

@@ -3,19 +3,60 @@ import { Player } from '@/models/Player';
 import { Room, RoundWinner } from '@/models/Room';
 
 export const deck: Card[] = [
-	...Array(2).fill({ value: 0, label: CardLabel.ESPIONNE }),
-	...Array(6).fill({ value: 1, label: CardLabel.GARDE }),
-	...Array(2).fill({ value: 2, label: CardLabel.PRETRE }),
-	...Array(2).fill({ value: 3, label: CardLabel.BARON }),
-	...Array(2).fill({ value: 4, label: CardLabel.SERVANTE }),
-	...Array(2).fill({ value: 5, label: CardLabel.PRINCE }),
-	...Array(2).fill({ value: 6, label: CardLabel.CHANCELIER }),
-	{ value: 7, label: CardLabel.ROI },
-	{ value: 8, label: CardLabel.COMTESSE },
-	{ value: 9, label: CardLabel.PRINCESSE }
+	...Array(2).fill({
+		value: 0,
+		label: CardLabel.ESPIONNE,
+		description:
+			'Gagnez un point si vous êtes le seul à avoir défaussé une Espionne en fin de manche.'
+	}),
+	...Array(6).fill({
+		value: 1,
+		label: CardLabel.GARDE,
+		description: "Devinez la carte d'un autre joueur (sauf Garde)."
+	}),
+	...Array(2).fill({
+		value: 2,
+		label: CardLabel.PRETRE,
+		description: "Regardez la carte d'un joueur."
+	}),
+	...Array(2).fill({
+		value: 3,
+		label: CardLabel.BARON,
+		description: "Comparez votre carte avec celle d'un autre joueur, le plus faible est éliminé."
+	}),
+	...Array(2).fill({
+		value: 4,
+		label: CardLabel.SERVANTE,
+		description: "Immunité contre les effets des autres cartes jusqu'à votre prochain tour."
+	}),
+	...Array(2).fill({
+		value: 5,
+		label: CardLabel.PRINCE,
+		description: "Faites défausser la carte d'un joueur (y compris vous)."
+	}),
+	...Array(2).fill({
+		value: 6,
+		label: CardLabel.CHANCELIER,
+		description: 'Piochez deux cartes, gardez-en une et replacez les autres sous la pioche.'
+	}),
+	{
+		value: 7,
+		label: CardLabel.ROI,
+		description: "Échangez votre carte avec celle d'un autre joueur."
+	},
+	{
+		value: 8,
+		label: CardLabel.COMTESSE,
+		description: 'Défausse obligatoire si vous avez avec un Prince ou un Roi.'
+	},
+	{
+		value: 9,
+		label: CardLabel.PRINCESSE,
+		description: 'Perdez si vous la défaussez'
+	}
 ];
 
-export const guardGuessList: Card[] = [
+export const guardGuessList: Pick<Card, 'label' | 'value'>[] = [
 	{ value: 0, label: CardLabel.ESPIONNE },
 	{ value: 2, label: CardLabel.PRETRE },
 	{ value: 3, label: CardLabel.BARON },

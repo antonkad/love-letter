@@ -2,10 +2,11 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { CardLabel } from '@/models/Card';
+import { Card, CardLabel } from '@/models/Card';
 import React from 'react';
+import { Tooltip } from 'react-tooltip';
 type Props = React.ComponentPropsWithoutRef<'div'> & {
-	card?: CardLabel;
+	card?: Card;
 	disabled?: boolean;
 };
 
@@ -39,24 +40,35 @@ const CardComponent = React.forwardRef<HTMLDivElement, Props>(
 			}
 		};
 		return (
-			<div
-				className={cn(
-					'bg-cardLetter h-20 w-16 rounded-md bg-cover bg-no-repeat p-1 text-center text-xs font-medium text-white shadow-lg',
-					className,
-					disabled ? 'cursor-not-allowed opacity-50' : ''
-				)}
-				style={props.style}
-				onClick={!disabled ? onClick : undefined}
-				ref={ref}
-				{...props}
-			>
-				{card && (
-					<div className="flex flex-col items-center gap-1">
-						{card}
-						<img src={getIconCard(card)} alt={card} width="50" height="50" />;
-					</div>
-				)}
-			</div>
+			<>
+				<div
+					className={cn(
+						'h-20 w-16 rounded-md bg-cardLetter bg-cover bg-no-repeat p-1 text-center text-xs font-medium text-white shadow-lg',
+						className,
+						disabled ? 'cursor-not-allowed opacity-50' : ''
+					)}
+					style={props.style}
+					onClick={!disabled ? onClick : undefined}
+					ref={ref}
+					data-tooltip-id="card-description-tooltip"
+					data-tooltip-content={card?.description}
+					data-tooltip-hidden={!card}
+					{...props}
+				>
+					{card && (
+						<div className="flex flex-col items-center gap-1">
+							{card.label}
+							<img
+								src={getIconCard(card.label as CardLabel)}
+								alt={card.label}
+								width="50"
+								height="50"
+							/>
+						</div>
+					)}
+				</div>
+				<Tooltip id="card-description-tooltip" />
+			</>
 		);
 	}
 );

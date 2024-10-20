@@ -2,7 +2,7 @@
 
 import CardComponent from '@/components/CardComponent';
 import { Card as CardUi } from '@/components/ui/card';
-import { Card, CardLabel } from '@/models/Card';
+import { Card } from '@/models/Card';
 import { Player } from '@/models/Player';
 
 interface Props {
@@ -50,7 +50,7 @@ const Table = ({ deck, playedCards, currentPlayer, winners, socketId, onDrawCard
 						key={`${card.label}-${i}`}
 						className={`absolute border border-white p-1`}
 						style={getPlayedCardPosition(i)}
-						card={card.label as CardLabel}
+						card={card}
 					></CardComponent>
 				))}
 			</div>

@@ -1,6 +1,7 @@
 export interface Card {
 	value: number;
 	label: string;
+	description: string;
 }
 
 export enum CardLabel {

@@ -211,8 +211,8 @@ const PlayCard = ({
 														ref={provided.innerRef}
 														{...provided.draggableProps}
 														{...provided.dragHandleProps}
-														className={`${snapshot.isDragging ? 'border border-primary' : 'border-none'}`}
-														card={card.label as CardLabel}
+														className={`${snapshot.isDragging ? 'border border-primary' : 'border-none duration-300 hover:scale-110'}`}
+														card={card}
 													></CardComponent>
 												)}
 											</Draggable>
@@ -292,10 +292,10 @@ const PlayCard = ({
 						{getPlayer(currentPlayerId)?.cards.map((card, i) => (
 							<div key={`${card.value}-${i}`}>
 								<CardComponent
-									className="cursor-pointer"
+									className="cursor-pointer duration-300 hover:scale-110"
 									disabled={isCardNotPlayable(card)}
 									onClick={() => onChooseCardToPlay(card)}
-									card={card.label as CardLabel}
+									card={card}
 								></CardComponent>
 							</div>
 						))}

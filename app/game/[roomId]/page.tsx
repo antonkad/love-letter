@@ -56,7 +56,6 @@ const Game = ({ params }: { params: { roomId: string } }) => {
 
 		// initialisation de la partie
 		socket.on('roomUpdated', (rooms: Room[]) => {
-			console.log('roomUpdated', rooms);
 			const r = rooms.find((room) => room.roomId === params.roomId);
 
 			if (!r) {

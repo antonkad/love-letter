@@ -19,7 +19,6 @@ const WaitingRoom = ({ params }: { params: { roomId: string } }) => {
 		socket.emit('joinRoom', params.roomId);
 
 		socket.on('roomUpdated', (rooms: Room[]) => {
-			console.log('roomUpdated', rooms);
 			const session = rooms.find((room) => room.roomId === params.roomId);
 			if (!session) {
 				setRoomError('Room not found');

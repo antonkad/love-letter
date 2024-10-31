@@ -91,7 +91,6 @@ export const startGame = (session: Room): Room => {
 	// Mélanger le jeu de cartes et retirer une carte mystère
 	const shuffledDeck = shuffleDeck([...deck]);
 	const mysteryCard = shuffledDeck.pop() as Card;
-	console.log('mystery card', mysteryCard);
 
 	// Distribuer les cartes aux joueurs
 	session.players.forEach((player) => {

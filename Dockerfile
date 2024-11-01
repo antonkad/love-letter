@@ -1,5 +1,5 @@
 # Stage 1: Install dependencies and build
-FROM node:18-alpine AS builder
+FROM arm64v8/node:23-alpine AS builder
 
 # Set working directory
 WORKDIR /app
@@ -15,7 +15,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Serve the app
-FROM node:18-alpine
+FROM arm64v8/node:23-alpine
 
 # Set working directory
 WORKDIR /app
